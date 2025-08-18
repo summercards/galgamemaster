@@ -10,6 +10,13 @@
     startChapterId: null,
     // 全局角色库，用于统一管理角色
     characterLibrary: [],
+    // 游戏菜单设置（开场界面）
+    menu: {
+      title: '',
+      description: '',
+      background: '',
+      bgm: '',
+    },
   };
 
   //
@@ -66,12 +73,23 @@
   const chapterListEl = document.getElementById('chapterList');
   const chapterEditorEl = document.getElementById('chapterEditor');
   const chapterTitleInput = document.getElementById('chapterTitle');
-  const chapterIntroTitleInput = document.getElementById('chapterIntroTitle');
-  const chapterIntroDescInput = document.getElementById('chapterIntroDesc');
-  const chapterIntroBgInput = document.getElementById('chapterIntroBg');
-  const chapterIntroBgmInput = document.getElementById('chapterIntroBgm');
+  // 章节开头相关输入已弃用，章节不再有单独的开头画面
+  const chapterIntroTitleInput = null;
+  const chapterIntroDescInput = null;
+  const chapterIntroBgInput = null;
+  const chapterIntroBgmInput = null;
   const saveChapterBtn = document.getElementById('saveChapterBtn');
   const previewChapterBtn = document.getElementById('previewChapterBtn');
+
+  // 菜单相关元素
+  const menuSettingsBtn = document.getElementById('menuSettingsBtn');
+  const menuEditorEl = document.getElementById('menuEditor');
+  const menuTitleInput = document.getElementById('menuTitle');
+  const menuDescInput = document.getElementById('menuDesc');
+  const menuBgInput = document.getElementById('menuBg');
+  const menuBgmInput = document.getElementById('menuBgm');
+  const saveMenuBtn = document.getElementById('saveMenuBtn');
+  const previewMenuBtn = document.getElementById('previewMenuBtn');
 
   const previewOverlay = document.getElementById('previewOverlay');
   const previewBackground = document.getElementById('previewBackground');
@@ -117,35 +135,29 @@
     });
   }
 
-  // 章节开头背景上传
-  if (chapterIntroBgInput) {
-    chapterIntroBgInput.addEventListener('change', (e) => {
+  // 章节开头相关上传事件已移除
+
+  // 菜单背景上传
+  if (menuBgInput) {
+    menuBgInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (file) {
         const reader = new FileReader();
         reader.onload = (ev) => {
-          const chapter = getCurrentChapter();
-          if (chapter) {
-            if (!chapter.intro) chapter.intro = {};
-            chapter.intro.background = ev.target.result;
-          }
+          project.menu.background = ev.target.result;
         };
         reader.readAsDataURL(file);
       }
     });
   }
-  // 章节开头 BGM 上传
-  if (chapterIntroBgmInput) {
-    chapterIntroBgmInput.addEventListener('change', (e) => {
+  // 菜单 BGM 上传
+  if (menuBgmInput) {
+    menuBgmInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (file) {
         const reader = new FileReader();
         reader.onload = (ev) => {
-          const chapter = getCurrentChapter();
-          if (chapter) {
-            if (!chapter.intro) chapter.intro = {};
-            chapter.intro.bgm = ev.target.result;
-          }
+          project.menu.bgm = ev.target.result;
         };
         reader.readAsDataURL(file);
       }
@@ -341,14 +353,12 @@
     const newChapter = {
       id,
       title: `章节 ${newChapterIndex}`,
-      intro: {
-        title: '',
-        description: '',
-        background: '',
-        bgm: '',
-      },
+      // 每个章节包含自己的节点和起始节点标识
       nodes: [],
       startNodeId: null,
+      // 章节在流程图中的位置
+      x: 50 + (newChapterIndex - 1) * 350,
+      y: 50,
     };
     project.chapters.push(newChapter);
     // 如果这是第一个章节，则设置为项目起始章节
@@ -404,10 +414,8 @@
   function renderChapterEditor() {
     const chapter = getCurrentChapter();
     if (!chapter) return;
+    // 填充章节标题。章节不再有单独的开头设置
     chapterTitleInput.value = chapter.title || '';
-    chapterIntroTitleInput.value = chapter.intro?.title || '';
-    chapterIntroDescInput.value = chapter.intro?.description || '';
-    // 文件输入不能直接设置值，如果需要预览可添加预览元素
   }
 
   /**
@@ -417,10 +425,7 @@
     const chapter = getCurrentChapter();
     if (!chapter) return;
     chapter.title = chapterTitleInput.value.trim() || chapter.id;
-    if (!chapter.intro) chapter.intro = {};
-    chapter.intro.title = chapterIntroTitleInput.value.trim();
-    chapter.intro.description = chapterIntroDescInput.value.trim();
-    // 章节 intro 背景和 BGM 在文件选择事件中已更新
+    // 不再保存章节开头信息
     renderChapterList();
     alert('章节已保存。');
   }
@@ -437,55 +442,8 @@
       alert('该章节中还没有任何节点。');
       return;
     }
-    // 显示预览遮罩
-    previewOverlay.classList.remove('hidden');
-    // 清空角色显示
-    const previewCharsEl = document.getElementById('previewCharacters');
-    if (previewCharsEl) previewCharsEl.innerHTML = '';
-    // 停止当前 BGM
-    if (previewBgmAudio) {
-      try { previewBgmAudio.pause(); } catch (err) {}
-      previewBgmAudio = null;
-    }
-    // 显示章节 intro 背景
-    if (chapter.intro && chapter.intro.background) {
-      previewBackground.style.backgroundImage = `url('${chapter.intro.background}')`;
-    } else {
-      previewBackground.style.backgroundImage = 'none';
-    }
-    // 播放章节 intro BGM
-    if (chapter.intro && chapter.intro.bgm) {
-      previewBgmAudio = new Audio(chapter.intro.bgm);
-      previewBgmAudio.loop = true;
-      previewBgmAudio.play();
-    }
-    // 显示 intro 文本
-    previewContent.innerHTML = '';
-    const introWrapper = document.createElement('div');
-    introWrapper.style.textAlign = 'center';
-    introWrapper.style.marginTop = '30vh';
-    if (chapter.intro && chapter.intro.title) {
-      const titleEl = document.createElement('h2');
-      titleEl.textContent = chapter.intro.title;
-      introWrapper.appendChild(titleEl);
-    }
-    if (chapter.intro && chapter.intro.description) {
-      const descEl = document.createElement('p');
-      descEl.textContent = chapter.intro.description;
-      introWrapper.appendChild(descEl);
-    }
-    const proceedHint = document.createElement('p');
-    proceedHint.textContent = '点击继续';
-    proceedHint.style.opacity = '0.7';
-    proceedHint.style.fontSize = '0.9rem';
-    introWrapper.appendChild(proceedHint);
-    previewContent.appendChild(introWrapper);
-    // 点击 intro 跳转到章节起始节点
-    previewContent.onclick = () => {
-      previewContent.onclick = null;
-      // 播放节点时，intro BGM 会在 showPreview 中处理
-      showPreview(chapter.startNodeId);
-    };
+    // 直接进入章节的起始节点，不再显示章节 intro
+    showPreview(chapter.startNodeId);
   }
 
   /**
@@ -494,65 +452,137 @@
    */
   function renderFlowchart() {
     if (!flowchartContainer) return;
+    // 清空容器和连线
     flowchartContainer.innerHTML = '';
+    while (flowchartLines.firstChild) {
+      flowchartLines.removeChild(flowchartLines.firstChild);
+    }
     flowNodeElements = {};
-    // 创建每个节点的视觉盒子
-    const chapter = getCurrentChapter();
-    const nodeList = chapter ? chapter.nodes : [];
-    nodeList.forEach(node => {
-      const el = document.createElement('div');
-      el.className = 'flow-node' + (node.id === currentNodeId ? ' selected' : '');
-      el.textContent = node.title || node.id;
-      // 将节点 id 存储在 dataset 中，便于通过 DOM 元素查找对应节点
-      el.dataset.nodeId = node.id;
-      // 读取或默认位置
-      const x = typeof node.x === 'number' ? node.x : 50;
-      const y = typeof node.y === 'number' ? node.y : 50;
-      node.x = x;
-      node.y = y;
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
-      // 禁用右键菜单，用于连接操作
-      el.oncontextmenu = (ev) => {
-        ev.preventDefault();
+    // 遍历所有章节，创建章节容器以及内部节点
+    project.chapters.forEach((chapter) => {
+      // 创建章节容器
+      const cont = document.createElement('div');
+      cont.className = 'chapter-container';
+      cont.dataset.chapterId = chapter.id;
+      // 确定章节位置
+      const cx = typeof chapter.x === 'number' ? chapter.x : 50;
+      const cy = typeof chapter.y === 'number' ? chapter.y : 50;
+      chapter.x = cx;
+      chapter.y = cy;
+      cont.style.left = cx + 'px';
+      cont.style.top = cy + 'px';
+      // 计算章节容器尺寸，基于内部节点的最大位置
+      let width = 200;
+      let height = 100;
+      if (chapter.nodes && chapter.nodes.length) {
+        let maxX = 0;
+        let maxY = 0;
+        chapter.nodes.forEach(n => {
+          const nodeWidth = 140; // approximate width of a node plus margin
+          const nodeHeight = 60; // approximate height plus margin
+          maxX = Math.max(maxX, (n.x || 0) + nodeWidth);
+          maxY = Math.max(maxY, (n.y || 0) + nodeHeight);
+        });
+        width = Math.max(width, maxX + 20);
+        height = Math.max(height, maxY + 40);
+      }
+      cont.style.width = width + 'px';
+      cont.style.height = height + 'px';
+      cont.style.position = 'absolute';
+      // 章节标题
+      const header = document.createElement('div');
+      header.className = 'chapter-title' + (chapter.id === currentChapterId ? ' selected' : '');
+      header.textContent = chapter.title || chapter.id;
+      // 点击选择章节
+      header.onclick = (ev) => {
+        ev.stopPropagation();
+        selectChapter(chapter.id);
       };
-      // 鼠标按下：左键拖动节点，右键或按下shift/ctrl键拖动连接
-      el.onmousedown = (e) => {
-        // 右键或按下 Ctrl 键：开始连接
-        if (e.button === 2 || e.ctrlKey) {
-          startConnection(e, node);
-          return;
-        }
-        // 左键拖动节点
-        const startX = e.clientX;
-        const startY = e.clientY;
-        const initX = node.x;
-        const initY = node.y;
-        let dragged = false;
-        function onMouseMove(ev) {
-          dragged = true;
-          const dx = ev.clientX - startX;
-          const dy = ev.clientY - startY;
-          node.x = initX + dx;
-          node.y = initY + dy;
-          el.style.left = node.x + 'px';
-          el.style.top = node.y + 'px';
+      // 拖动章节容器
+      header.onmousedown = (ev) => {
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        const initX = chapter.x;
+        const initY = chapter.y;
+        let moved = false;
+        function onMove(event) {
+          moved = true;
+          const dx = event.clientX - startX;
+          const dy = event.clientY - startY;
+          chapter.x = initX + dx;
+          chapter.y = initY + dy;
+          cont.style.left = chapter.x + 'px';
+          cont.style.top = chapter.y + 'px';
           drawConnections();
         }
-        function onMouseUp(ev) {
-          document.removeEventListener('mousemove', onMouseMove);
-          document.removeEventListener('mouseup', onMouseUp);
-          if (!dragged) {
-            // 认为是点击，选择节点
+        function onUp(event) {
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+        }
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+        ev.preventDefault();
+      };
+      cont.appendChild(header);
+      // 创建节点
+      chapter.nodes.forEach(node => {
+        const el = document.createElement('div');
+        el.className = 'flow-node' + (node.id === currentNodeId ? ' selected' : '');
+        el.dataset.nodeId = node.id;
+        el.textContent = node.title || node.id;
+        // 设置节点相对位置
+        const nx = typeof node.x === 'number' ? node.x : 50;
+        const ny = typeof node.y === 'number' ? node.y : 50;
+        node.x = nx;
+        node.y = ny;
+        el.style.position = 'absolute';
+        el.style.left = nx + 'px';
+        el.style.top = ny + 'px';
+        // 禁用右键菜单，用于连接
+        el.oncontextmenu = (ev) => {
+          ev.preventDefault();
+        };
+        // 鼠标按下：左键拖动节点，右键或按 Ctrl 键拖动连接
+        el.onmousedown = (e) => {
+          // 右键或 Ctrl 键：开始连接
+          if (e.button === 2 || e.ctrlKey) {
+            startConnection(e, node);
+            return;
+          }
+          // 左键拖动节点
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const initX = node.x;
+          const initY = node.y;
+          let dragged = false;
+          function onMouseMove(ev2) {
+            dragged = true;
+            const dx = ev2.clientX - startX;
+            const dy = ev2.clientY - startY;
+            node.x = initX + dx;
+            node.y = initY + dy;
+            el.style.left = node.x + 'px';
+            el.style.top = node.y + 'px';
+            drawConnections();
+            // 更新章节容器尺寸
+            updateChapterContainerSize(chapter.id);
+          }
+          function onMouseUp(ev2) {
+            document.removeEventListener('mousemove', onMouseMove);
+            document.removeEventListener('mouseup', onMouseUp);
+            // 无论是否拖动，都在释放鼠标时选中该节点。
+            // 这样可以保证点击节点后会切换编辑视图，即使鼠标稍微移动导致 dragged 为 true。
             selectNode(node.id);
           }
-        }
-        document.addEventListener('mousemove', onMouseMove);
-        document.addEventListener('mouseup', onMouseUp);
-        e.preventDefault();
-      };
-      flowchartContainer.appendChild(el);
-      flowNodeElements[node.id] = el;
+          document.addEventListener('mousemove', onMouseMove);
+          document.addEventListener('mouseup', onMouseUp);
+          e.preventDefault();
+        };
+        cont.appendChild(el);
+        // 记录节点元素与其章节
+        flowNodeElements[node.id] = { el: el, chapterId: chapter.id };
+      });
+      flowchartContainer.appendChild(cont);
     });
     // 绘制连线
     drawConnections();
@@ -569,34 +599,61 @@
       flowchartLines.removeChild(flowchartLines.firstChild);
     }
     const wrapperRect = flowchartContainer.getBoundingClientRect();
-    // 仅在当前章节的节点之间绘制连线
-    const chapter = getCurrentChapter();
-    const nodeList = chapter ? chapter.nodes : [];
-    nodeList.forEach(node => {
-      if (!node.options) return;
-      node.options.forEach(opt => {
-        // 目标节点只能是当前章节中的节点
-        const target = nodeList.find(n => n.id === opt.next);
-        if (!target) return;
-        const elStart = flowNodeElements[node.id];
-        const elEnd = flowNodeElements[target.id];
-        if (!elStart || !elEnd) return;
-        const rectStart = elStart.getBoundingClientRect();
-        const rectEnd = elEnd.getBoundingClientRect();
-        const startX = rectStart.left + rectStart.width / 2 - wrapperRect.left;
-        const startY = rectStart.top + rectStart.height / 2 - wrapperRect.top;
-        const endX = rectEnd.left + rectEnd.width / 2 - wrapperRect.left;
-        const endY = rectEnd.top + rectEnd.height / 2 - wrapperRect.top;
-        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        line.setAttribute('x1', startX);
-        line.setAttribute('y1', startY);
-        line.setAttribute('x2', endX);
-        line.setAttribute('y2', endY);
-        line.setAttribute('stroke', '#3f51b5');
-        line.setAttribute('stroke-width', '2');
-        flowchartLines.appendChild(line);
+    // 遍历所有章节和节点，绘制连线。允许跨章节连接
+    project.chapters.forEach(chapter => {
+      chapter.nodes.forEach(node => {
+        if (!node.options) return;
+        node.options.forEach(opt => {
+          const srcData = flowNodeElements[node.id];
+          const tgtData = flowNodeElements[opt.next];
+          if (!srcData || !tgtData) return;
+          const srcEl = srcData.el;
+          const tgtEl = tgtData.el;
+          const rectStart = srcEl.getBoundingClientRect();
+          const rectEnd = tgtEl.getBoundingClientRect();
+          const startX = rectStart.left + rectStart.width / 2 - wrapperRect.left;
+          const startY = rectStart.top + rectStart.height / 2 - wrapperRect.top;
+          const endX = rectEnd.left + rectEnd.width / 2 - wrapperRect.left;
+          const endY = rectEnd.top + rectEnd.height / 2 - wrapperRect.top;
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', startX);
+          line.setAttribute('y1', startY);
+          line.setAttribute('x2', endX);
+          line.setAttribute('y2', endY);
+          line.setAttribute('stroke', '#3f51b5');
+          line.setAttribute('stroke-width', '2');
+          flowchartLines.appendChild(line);
+        });
       });
     });
+
+    // 章节之间的连接线已取消，根据用户反馈不再绘制章节连线
+  }
+
+  /**
+   * 更新指定章节容器的宽度和高度，使其包裹所有节点。
+   * @param {string} chapterId
+   */
+  function updateChapterContainerSize(chapterId) {
+    const chapter = project.chapters.find(ch => ch.id === chapterId);
+    if (!chapter) return;
+    const cont = document.querySelector(`.chapter-container[data-chapter-id="${chapterId}"]`);
+    if (!cont) return;
+    let maxX = 0;
+    let maxY = 0;
+    chapter.nodes.forEach(n => {
+      const item = flowNodeElements[n.id];
+      if (!item) return;
+      const nEl = item.el;
+      const w = nEl.offsetWidth;
+      const h = nEl.offsetHeight;
+      maxX = Math.max(maxX, (n.x || 0) + w + 20);
+      maxY = Math.max(maxY, (n.y || 0) + h + 20);
+    });
+    const minWidth = 200;
+    const minHeight = 100;
+    cont.style.width = Math.max(minWidth, maxX) + 'px';
+    cont.style.height = Math.max(minHeight, maxY) + 'px';
   }
 
   /**
@@ -609,7 +666,8 @@
     // 创建一条临时连线，用于指示拖拽连接
     const wrapperRect = flowchartContainer.getBoundingClientRect();
     // 计算起点坐标（节点中心）
-    const sourceEl = flowNodeElements[sourceNode.id];
+    const sourceData = flowNodeElements[sourceNode.id];
+    const sourceEl = sourceData ? sourceData.el : null;
     if (!sourceEl) return;
     const srcRect = sourceEl.getBoundingClientRect();
     const startX = srcRect.left + srcRect.width / 2 - wrapperRect.left;
@@ -652,17 +710,13 @@
         const targetId = nodeEl.dataset.nodeId;
         // 不允许连接自身
         if (targetId !== sourceNode.id) {
-          const chapter = getCurrentChapter();
-          const nodeList = chapter ? chapter.nodes : [];
-          const targetNode = nodeList.find(n => n.id === targetId);
+          // 寻找目标节点（可跨章节）
+          const targetNode = findNodeById(targetId);
           if (targetNode) {
-            // 在源节点的选项列表中添加一个选项指向目标节点
-            // 默认文本使用目标节点标题或 id
+            // 如果跨章节连接，则自动设置下一章节的起始节点
             const defaultText = targetNode.title ? `前往 ${targetNode.title}` : '下一节点';
-            // 如果源节点还没有 options，则初始化
             if (!sourceNode.options) sourceNode.options = [];
             sourceNode.options.push({ text: defaultText, next: targetId });
-            // 更新 UI：选项列表和连线
             if (sourceNode.id === currentNodeId) {
               renderOptionsList();
             }
@@ -678,24 +732,32 @@
   }
 
   function selectNode(id) {
-    const chapter = getCurrentChapter();
-    const node = chapter ? chapter.nodes.find(n => n.id === id) : null;
+    // 查找该节点所属章节
+    let node = null;
+    let nodeChapter = null;
+    for (const ch of project.chapters) {
+      const found = ch.nodes.find(n => n.id === id);
+      if (found) {
+        node = found;
+        nodeChapter = ch;
+        break;
+      }
+    }
     if (!node) return;
     currentNodeId = id;
-    // Highlight selection
+    // 当选择的节点属于不同章节时，自动切换当前章节
+    if (!currentChapterId || currentChapterId !== nodeChapter.id) {
+      currentChapterId = nodeChapter.id;
+    }
+    // 高亮选中
     updateNodeList();
-    // Populate editor
+    // 填充编辑器
     editorTitleEl.textContent = `正在编辑 ${node.title || id}`;
     // 显示节点编辑器，隐藏章节编辑器
     editorContentEl.classList.remove('hidden');
     chapterEditorEl.classList.add('hidden');
     nodeTitleInput.value = node.title || '';
-    // 文件输入无法直接设置 value，如果需要显示预览可另行实现
-    // Render dialogues and options.  We no longer use per-node character lists,
-    // so avoid calling renderCharacterList (it was removed).  If called,
-    // it would throw and prevent the dialogue and options from updating when
-    // switching nodes, leading to stale UI such as Node2 showing Node1's
-    // dialogues.  See https://github.com/ for details.
+    // 渲染对话与选项列表
     renderDialogueList();
     renderOptionsList();
   }
@@ -714,6 +776,7 @@
       bgm: '',
       dialogues: [],
       options: [],
+      // 节点在章节容器中的相对位置
       x: 50 + chapter.nodes.length * 150,
       y: 50,
     };
@@ -820,6 +883,57 @@
       updateSpriteOptions();
       wrapper.appendChild(spriteSelect);
 
+      // 新增：立绘左右位置选择
+      const posSelect = document.createElement('select');
+      ['left', 'right'].forEach(posOpt => {
+        const opt = document.createElement('option');
+        opt.value = posOpt;
+        opt.textContent = posOpt === 'left' ? '左侧' : '右侧';
+        posSelect.appendChild(opt);
+      });
+      // 默认位置为左侧
+      posSelect.value = dlg.position || 'left';
+      posSelect.onchange = () => {
+        dlg.position = posSelect.value;
+      };
+      wrapper.appendChild(posSelect);
+
+      // 新增：镜像选择（是否水平翻转立绘）
+      const mirrorSelect = document.createElement('select');
+      const mirrorOpts = [
+        { val: false, label: '正常' },
+        { val: true, label: '镜像' }
+      ];
+      mirrorOpts.forEach(optDef => {
+        const opt = document.createElement('option');
+        opt.value = optDef.val ? 'mirror' : 'normal';
+        opt.textContent = optDef.label;
+        mirrorSelect.appendChild(opt);
+      });
+      mirrorSelect.value = dlg.mirror ? 'mirror' : 'normal';
+      mirrorSelect.onchange = () => {
+        dlg.mirror = mirrorSelect.value === 'mirror';
+      };
+      wrapper.appendChild(mirrorSelect);
+
+      // 新增：立绘大小选择（全身或半身）
+      const sizeSelect = document.createElement('select');
+      const sizeOpts = [
+        { val: 'full', label: '全身' },
+        { val: 'half', label: '半身' }
+      ];
+      sizeOpts.forEach(optDef => {
+        const opt = document.createElement('option');
+        opt.value = optDef.val;
+        opt.textContent = optDef.label;
+        sizeSelect.appendChild(opt);
+      });
+      sizeSelect.value = dlg.size || 'full';
+      sizeSelect.onchange = () => {
+        dlg.size = sizeSelect.value;
+      };
+      wrapper.appendChild(sizeSelect);
+
       // 对话文本输入
       const textInput = document.createElement('input');
       textInput.type = 'text';
@@ -873,14 +987,33 @@
     const chapter = getCurrentChapter();
     const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
     if (!node) return;
-    node.dialogues.push({ character: '', sprite: '', text: '', audio: '' });
+    // 新增默认属性：position（站位）、mirror（镜像）、size（全身/半身）
+    node.dialogues.push({
+      character: '',
+      sprite: '',
+      text: '',
+      audio: '',
+      position: 'left',
+      mirror: false,
+      size: 'full'
+    });
     renderDialogueList();
   }
 
   function collectDialogues() {
     const chapter = getCurrentChapter();
     const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
-    return node ? node.dialogues.map(d => ({ character: d.character, sprite: d.sprite, text: d.text, audio: d.audio })) : [];
+    return node
+      ? node.dialogues.map(d => ({
+          character: d.character,
+          sprite: d.sprite,
+          text: d.text,
+          audio: d.audio,
+          position: d.position,
+          mirror: d.mirror,
+          size: d.size,
+        }))
+      : [];
   }
 
   // ------------------ Options handling ------------------
@@ -888,13 +1021,17 @@
   function updateOptionTargetSelect(selectEl, currentVal) {
     // Clear and repopulate options
     selectEl.innerHTML = '';
-    const chapter = getCurrentChapter();
-    const nodeList = chapter ? chapter.nodes : [];
-    nodeList.forEach(n => {
-      const optEl = document.createElement('option');
-      optEl.value = n.id;
-      optEl.textContent = n.title || n.id;
-      selectEl.appendChild(optEl);
+    // 将所有章节的节点都列出，允许跨章节选择目标
+    project.chapters.forEach(ch => {
+      ch.nodes.forEach(n => {
+        const optEl = document.createElement('option');
+        optEl.value = n.id;
+        // 文本包含章节标题和节点标题，便于区分
+        const chapterLabel = ch.title || ch.id;
+        const nodeLabel = n.title || n.id;
+        optEl.textContent = `${chapterLabel} - ${nodeLabel}`;
+        selectEl.appendChild(optEl);
+      });
     });
     if (currentVal) {
       selectEl.value = currentVal;
@@ -924,6 +1061,8 @@
       targetSelect.value = opt.next;
       targetSelect.onchange = () => {
         opt.next = targetSelect.value;
+        // 选项目标变化后需要重绘连线
+        drawConnections();
       };
       wrapper.appendChild(targetSelect);
       // Remove button
@@ -944,7 +1083,14 @@
     const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
     if (!node) return;
     // Set default next target to first node
-    const defaultNext = (chapter && chapter.nodes.length) ? chapter.nodes[0].id : '';
+    // 默认链接到项目中的第一个节点（可能跨章节）
+    let defaultNext = '';
+    for (const ch of project.chapters) {
+      if (ch.nodes && ch.nodes.length) {
+        defaultNext = ch.nodes[0].id;
+        break;
+      }
+    }
     node.options.push({ text: '', next: defaultNext });
     renderOptionsList();
   }
@@ -982,31 +1128,16 @@
     const previewCharsEl = document.getElementById('previewCharacters');
     // 两个站位：left 和 right
     const charSlots = { left: null, right: null };
+    // 记录最近发言的角色，用于高亮
     const lastActive = {};
+    // 每个角色当前使用的立绘标签
     const currentSprites = {};
-    function assignCharacter(ch) {
-      // 如果已经占用某个位置，则不替换
-      if (charSlots.left === ch || charSlots.right === ch) return;
-      // 如果有空位，直接放入
-      if (charSlots.left === null) {
-        charSlots.left = ch;
-        return;
-      }
-      if (charSlots.right === null) {
-        charSlots.right = ch;
-        return;
-      }
-      // 没有空位，淘汰最久未说话的角色
-      const leftLast = lastActive[charSlots.left] ?? -1;
-      const rightLast = lastActive[charSlots.right] ?? -1;
-      if (leftLast <= rightLast) {
-        delete lastActive[charSlots.left];
-        charSlots.left = ch;
-      } else {
-        delete lastActive[charSlots.right];
-        charSlots.right = ch;
-      }
-    }
+    // 每个角色的显示属性（镜像、大小）
+    const currentProps = {};
+    /**
+     * 根据当前 charSlots 和属性渲染角色立绘。activeChar 用于高亮当前发言角色。
+     * 应用镜像和大小控制。
+     */
     function updateCharacterDisplay(activeChar) {
       previewCharsEl.innerHTML = '';
       ['left', 'right'].forEach(pos => {
@@ -1022,6 +1153,19 @@
             if (sprObj && sprObj.data) spriteData = sprObj.data;
           }
           if (spriteData) img.src = spriteData;
+          // 设置镜像和大小
+          const props = currentProps[chName] || {};
+          const isHalf = props.size === 'half';
+          // 半身立绘放大并向下偏移，让画面显示角色的上半身
+          const sizeFactor = isHalf ? 1.5 : 1;
+          const mirrorFactor = props.mirror ? -1 : 1;
+          const scaleX = mirrorFactor * sizeFactor;
+          const scaleY = sizeFactor;
+          // 当为半身状态时，根据预览区域高度下移一定比例
+          const dy = isHalf ? previewOverlay.clientHeight * 0.15 : 0;
+          img.style.transformOrigin = 'bottom';
+          img.style.transform = `translateY(${dy}px) scale(${scaleX}, ${scaleY})`;
+          // 高亮当前发言角色
           if (activeChar && activeChar === chName) {
             img.classList.remove('inactive');
           } else {
@@ -1040,8 +1184,16 @@
       if (dialogueIndex < node.dialogues.length) {
         const dlg = node.dialogues[dialogueIndex];
         if (dlg.character) {
-          assignCharacter(dlg.character);
+          // 将角色放置在指定的左右位置
+          const pos = dlg.position || 'left';
+          charSlots[pos] = dlg.character;
+          // 更新当前立绘和属性
           currentSprites[dlg.character] = dlg.sprite;
+          currentProps[dlg.character] = {
+            mirror: dlg.mirror || false,
+            size: dlg.size || 'full',
+          };
+          // 记录最近发言索引，用于高亮
           lastActive[dlg.character] = dialogueIndex;
         }
         updateCharacterDisplay(dlg.character);
@@ -1112,6 +1264,105 @@
     }
   }
 
+  // ------------------ Menu (Start Screen) handling ------------------
+  /**
+   * 选择菜单设置界面。
+   */
+  function selectMenu() {
+    currentChapterId = null;
+    currentNodeId = null;
+    // Hide other editors
+    editorContentEl.classList.add('hidden');
+    chapterEditorEl.classList.add('hidden');
+    // Show menu editor
+    menuEditorEl.classList.remove('hidden');
+    editorTitleEl.textContent = '正在编辑 菜单';
+    renderMenuEditor();
+    // 清空流程图高亮
+    updateNodeList();
+  }
+
+  /**
+   * 根据 project.menu 填充菜单编辑器字段。
+   */
+  function renderMenuEditor() {
+    menuTitleInput.value = project.menu.title || '';
+    menuDescInput.value = project.menu.description || '';
+    // 文件输入无法直接设置 value; optional preview could be added
+  }
+
+  /**
+   * 保存菜单设置。
+   */
+  function saveMenu() {
+    project.menu.title = menuTitleInput.value.trim();
+    project.menu.description = menuDescInput.value.trim();
+    alert('菜单已保存。');
+  }
+
+  /**
+   * 预览菜单界面。点击“开始游戏”后进入项目的起始章节。
+   */
+  function previewMenu() {
+    // 确保存在起始章节
+    if (!project.startChapterId) {
+      alert('请先创建一个章节并添加起始节点。');
+      return;
+    }
+    previewOverlay.classList.remove('hidden');
+    // 停止之前 BGM
+    if (previewBgmAudio) {
+      try { previewBgmAudio.pause(); } catch (err) {}
+      previewBgmAudio = null;
+    }
+    // 设置背景
+    if (project.menu.background) {
+      previewBackground.style.backgroundImage = `url('${project.menu.background}')`;
+    } else {
+      previewBackground.style.backgroundImage = 'none';
+    }
+    // 播放菜单 BGM
+    if (project.menu.bgm) {
+      previewBgmAudio = new Audio(project.menu.bgm);
+      previewBgmAudio.loop = true;
+      previewBgmAudio.play();
+    }
+    // 显示菜单文本和按钮
+    previewContent.innerHTML = '';
+    const menuWrapper = document.createElement('div');
+    menuWrapper.style.textAlign = 'center';
+    menuWrapper.style.marginTop = '30vh';
+    if (project.menu.title) {
+      const titleEl = document.createElement('h2');
+      titleEl.textContent = project.menu.title;
+      menuWrapper.appendChild(titleEl);
+    }
+    if (project.menu.description) {
+      const descEl = document.createElement('p');
+      descEl.textContent = project.menu.description;
+      menuWrapper.appendChild(descEl);
+    }
+    const startBtn = document.createElement('button');
+    startBtn.textContent = '开始游戏';
+    startBtn.style.marginTop = '1rem';
+    startBtn.onclick = (e) => {
+      e.stopPropagation();
+      // 停止菜单 BGM
+      if (previewBgmAudio) {
+        try { previewBgmAudio.pause(); } catch (err) {}
+        previewBgmAudio = null;
+      }
+      // 进入起始章节
+      previewContent.onclick = null;
+      const chapterId = project.startChapterId;
+      if (chapterId) {
+        previewChapter(chapterId);
+      }
+    };
+    menuWrapper.appendChild(startBtn);
+    previewContent.appendChild(menuWrapper);
+  }
+
   // ------------------ Export functionality ------------------
 
   function exportProject() {
@@ -1154,8 +1405,8 @@
     #gameCharacters { position: absolute; bottom: 20%; left: 0; width: 100%; display: flex; justify-content: space-between; padding: 0 5%; pointer-events: none; }
     #gameCharacters img { max-height: 70vh; object-fit: contain; transition: opacity 0.3s; }
     #gameCharacters img.inactive { opacity: 0.4; filter: grayscale(50%); }
-    /* 对话框：居中偏下显示 */
-    #gameContent { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 90%; padding: 1rem; margin-bottom: 1rem; background: rgba(0, 0, 0, 0.6); border-radius: 8px; box-sizing: border-box; }
+    /* 对话框：居中偏下显示，增大 padding 和 margin 以获得更大对话框 */
+    #gameContent { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 90%; padding: 2rem; margin-bottom: 3rem; background: rgba(0, 0, 0, 0.6); border-radius: 8px; box-sizing: border-box; }
     .dialogue-text { font-size: 1.2rem; margin-bottom: 1rem; }
     .character-name { font-weight: bold; margin-right: 0.5rem; color: #ffeb3b; }
     .choice-buttons button { margin-right: 0.5rem; margin-top: 0.5rem; padding: 0.5rem 1rem; background: #f5a623; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
@@ -1257,6 +1508,8 @@
       const charSlots = { left: null, right: null };
       const lastActive = {};
       const currentSprites = {};
+      // 保存每个角色的额外显示属性（镜像与大小）
+      const currentProps = {};
       function assignCharacter(ch) {
         if (charSlots.left === ch || charSlots.right === ch) return;
         if (charSlots.left === null) {
@@ -1291,6 +1544,18 @@
               if (sprObj && sprObj.data) spriteData = sprObj.data;
             }
             if (spriteData) img.src = spriteData;
+            // 应用镜像和大小变换。size 为 'half' 时放大立绘并向下移动；mirror 为 true 时水平翻转
+            const props = currentProps[chName] || {};
+            var isHalf = props.size === 'half';
+            // 半身立绘放大并向下偏移，让画面显示角色的上半身
+            var sizeFactor = isHalf ? 1.5 : 1;
+            var mirrorFactor = props.mirror ? -1 : 1;
+            var scaleX = mirrorFactor * sizeFactor;
+            var scaleY = sizeFactor;
+            // 根据窗口高度计算下移位移
+            var dy = isHalf ? window.innerHeight * 0.15 : 0;
+            img.style.transformOrigin = 'bottom';
+            img.style.transform = 'translateY(' + dy + 'px) scale(' + scaleX + ',' + scaleY + ')';
             if (activeChar && activeChar === chName) {
               img.classList.remove('inactive');
             } else {
@@ -1308,8 +1573,16 @@
         if (dialogueIndex < (node.dialogues ? node.dialogues.length : 0)) {
           const dlg = node.dialogues[dialogueIndex];
           if (dlg.character) {
-            assignCharacter(dlg.character);
+            // 根据设定的站位将角色放入左右槽
+            var pos = dlg.position || 'left';
+            charSlots[pos] = dlg.character;
+            // 更新立绘标签和显示属性
             currentSprites[dlg.character] = dlg.sprite;
+            currentProps[dlg.character] = {
+              mirror: dlg.mirror || false,
+              size: dlg.size || 'full'
+            };
+            // 更新最近发言索引用于高亮
             lastActive[dlg.character] = dialogueIndex;
           }
           updateCharacters(dlg.character);
@@ -1362,7 +1635,17 @@
   </script>
 </body>
 </html>`;
-    const htmlContent = gameTemplate(project);
+    // Before exporting, copy project and set the start chapter's intro equal to menu settings
+    const exportData = JSON.parse(JSON.stringify(project));
+    const startCh = exportData.chapters.find(ch => ch.id === exportData.startChapterId);
+    if (startCh) {
+      if (!startCh.intro) startCh.intro = {};
+      startCh.intro.title = exportData.menu.title;
+      startCh.intro.description = exportData.menu.description;
+      startCh.intro.background = exportData.menu.background;
+      startCh.intro.bgm = exportData.menu.bgm;
+    }
+    const htmlContent = gameTemplate(exportData);
     const blob = new Blob([htmlContent], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1383,7 +1666,7 @@
     if (!project.startChapterId) {
       alert('还没有任何章节。');
     } else {
-      previewChapter(project.startChapterId);
+      previewMenu();
     }
   });
   exportGameBtn.addEventListener('click', exportGameHtml);
@@ -1467,6 +1750,11 @@
   if (previewChapterBtn) previewChapterBtn.addEventListener('click', () => {
     if (currentChapterId) previewChapter(currentChapterId);
   });
+
+  // 菜单事件绑定
+  if (menuSettingsBtn) menuSettingsBtn.addEventListener('click', selectMenu);
+  if (saveMenuBtn) saveMenuBtn.addEventListener('click', saveMenu);
+  if (previewMenuBtn) previewMenuBtn.addEventListener('click', previewMenu);
 
   // 保存/导入工程事件绑定
   if (saveProjectBtn) {

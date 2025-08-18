@@ -20,6 +20,7 @@
         <button id="importProjectBtn">导入工程</button>
         <!-- 隐藏的文件输入用于导入工程 -->
         <input type="file" id="importProjectFile" accept=".json" style="display: none;" />
+        <button id="menuSettingsBtn">菜单设置</button>
         <button id="addChapterBtn">新增章节</button>
       </div>
       <!-- 章节列表 -->
@@ -70,25 +71,34 @@
             章节标题
             <input type="text" id="chapterTitle" />
           </label>
-          <label>
-            开头标题
-            <input type="text" id="chapterIntroTitle" />
-          </label>
-          <label>
-            开头描述
-            <textarea id="chapterIntroDesc" rows="3"></textarea>
-          </label>
-          <label>
-            开头背景
-            <input type="file" id="chapterIntroBg" accept="image/*" />
-          </label>
-          <label>
-            开头 BGM
-            <input type="file" id="chapterIntroBgm" accept="audio/*" />
-          </label>
           <div class="editor-actions">
             <button id="saveChapterBtn" type="button">保存章节</button>
             <button id="previewChapterBtn" type="button">从章节开始预览</button>
+          </div>
+        </div>
+
+        <!-- 菜单编辑区域 -->
+        <div id="menuEditor" class="hidden">
+          <h3>菜单设置</h3>
+          <label>
+            菜单标题
+            <input type="text" id="menuTitle" />
+          </label>
+          <label>
+            菜单描述
+            <textarea id="menuDesc" rows="3"></textarea>
+          </label>
+          <label>
+            菜单背景
+            <input type="file" id="menuBg" accept="image/*" />
+          </label>
+          <label>
+            菜单 BGM
+            <input type="file" id="menuBgm" accept="audio/*" />
+          </label>
+          <div class="editor-actions">
+            <button id="saveMenuBtn" type="button">保存菜单</button>
+            <button id="previewMenuBtn" type="button">预览菜单</button>
           </div>
         </div>
       </section>

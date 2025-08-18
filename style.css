@@ -61,6 +61,8 @@ main {
   height: 100%;
   pointer-events: none;
   overflow: visible;
+  /* 提高连线绘制层级，使其不被章节容器遮挡 */
+  z-index: 0;
 }
 
 /* 具体的节点容器 */
@@ -68,6 +70,8 @@ main {
   position: relative;
   min-width: 800px;
   min-height: 600px;
+  /* 设置容器层级高于连线，但低于节点 */
+  z-index: 1;
 }
 
 /* 单个流程图节点样式 */
@@ -80,6 +84,8 @@ main {
   cursor: move;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
   user-select: none;
+  /* 确保节点位于连线之上 */
+  z-index: 2;
 }
 
 /* 当前选中的节点高亮 */
@@ -145,6 +151,12 @@ button:hover {
   border-radius: 4px;
 }
 
+/* 在对话条目中，立绘控制下拉框和输入框的间距 */
+#dialogueList select {
+  margin-right: 0.5rem;
+  margin-top: 0.25rem;
+}
+
 .remove-btn {
   margin-left: 0.5rem;
   background-color: #e53935;
@@ -198,8 +210,10 @@ button:hover {
   left: 50%;
   transform: translateX(-50%);
   width: 90%;
-  padding: 1rem;
-  margin-bottom: 1rem;
+  /* 增大 padding 与高度，让对话框更接近实际 galgame 效果 */
+  padding: 2rem;
+  /* 增加底部间距，使对话框离底部更远 */
+  margin-bottom: 3rem;
   background: rgba(0, 0, 0, 0.6);
   border-radius: 8px;
   box-sizing: border-box;
@@ -226,6 +240,36 @@ button:hover {
 #previewCharacters img.inactive {
   opacity: 0.4;
   filter: grayscale(50%);
+}
+
+/* 章节容器样式 */
+/*
+ * 章节容器样式
+ * 使用透明背景以便可以透过看到连接线，
+ * 仅显示虚线边框。保留一定 padding 用于放置内部节点。
+ */
+.chapter-container {
+  position: absolute;
+  border: 2px dashed #9e9e9e;
+  border-radius: 8px;
+  padding: 0.5rem;
+  /* 透明背景，避免遮挡章节内的连线 */
+  background-color: transparent;
+  /* 将章节容器放置在连线层上方，以防止连线被完全覆盖 */
+  z-index: 1;
+}
+/* 章节标题样式 */
+.chapter-title {
+  font-weight: bold;
+  margin-bottom: 0.5rem;
+  cursor: pointer;
+  background: #e8eaf6;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+}
+
+.chapter-title.selected {
+  background: #c5cae9;
 }
 
 /* 章节列表样式 */

@@ -563,3 +563,51 @@ button:hover {
 #previewContent .choice-buttons button:hover {
   background-color: #f57c00;
 }
+
+/* =============== 新增样式 =============== */
+/* 对话条目的布局：左侧显示角色头像，右侧为其他控件 */
+#dialogueList .dialogue-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+/* 角色头像：方形、固定尺寸 */
+.dialogue-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid #ddd;
+  flex: 0 0 48px;
+  background: #f3f3f3;
+}
+/* 对话条目右侧区域 */
+.dialogue-body {
+  flex: 1 1 auto;
+}
+/* 立绘水平位移滑条行 */
+.offset-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.5rem 0;
+}
+.offset-row label {
+  color: #666;
+  font-size: 12px;
+}
+.offset-row input[type="range"] {
+  width: 220px;
+}
+/* 章节简介显示框：放在章节容器下方 */
+.chapter-desc {
+  position: absolute;
+  color: #666;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 6px 8px;
+  max-width: 320px;
+  pointer-events: none;
+}

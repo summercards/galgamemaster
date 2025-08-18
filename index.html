@@ -21,6 +21,7 @@
         <!-- 隐藏的文件输入用于导入工程 -->
         <input type="file" id="importProjectFile" accept=".json" style="display: none;" />
         <button id="menuSettingsBtn">菜单设置</button>
+        <button id="exportAllTextBtn">导出全部文本</button>
         <button id="addChapterBtn">新增章节</button>
       </div>
       <!-- 章节列表 -->
@@ -70,6 +71,11 @@
           <label>
             章节标题
             <input type="text" id="chapterTitle" />
+          </label>
+          <!-- 新增：章节简介输入，用于提供章节说明 -->
+          <label>
+            章节简介
+            <textarea id="chapterDescInput" rows="3" placeholder="这一章节的简介..."></textarea>
           </label>
           <div class="editor-actions">
             <button id="saveChapterBtn" type="button">保存章节</button>

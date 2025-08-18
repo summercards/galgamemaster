@@ -75,6 +75,8 @@
   const chapterListEl = document.getElementById('chapterList');
   const chapterEditorEl = document.getElementById('chapterEditor');
   const chapterTitleInput = document.getElementById('chapterTitle');
+  // 章节简介输入框，用于编辑章节的描述
+  const chapterDescInput = document.getElementById('chapterDescInput');
   // 章节开头相关输入已弃用，章节不再有单独的开头画面
   const chapterIntroTitleInput = null;
   const chapterIntroDescInput = null;
@@ -102,6 +104,9 @@
   const menuBgmInput = document.getElementById('menuBgm');
   const saveMenuBtn = document.getElementById('saveMenuBtn');
   const previewMenuBtn = document.getElementById('previewMenuBtn');
+
+  // 导出全部文本按钮
+  const exportAllTextBtn = document.getElementById('exportAllTextBtn');
 
   const previewOverlay = document.getElementById('previewOverlay');
   const previewBackground = document.getElementById('previewBackground');
@@ -489,6 +494,8 @@
     const newChapter = {
       id,
       title: `章节 ${newChapterIndex}`,
+      // 新增：章节简介字段
+      desc: '',
       // 每个章节包含自己的节点和起始节点标识
       nodes: [],
       startNodeId: null,
@@ -552,6 +559,10 @@
     if (!chapter) return;
     // 填充章节标题。章节不再有单独的开头设置
     chapterTitleInput.value = chapter.title || '';
+    // 设置章节简介
+    if (chapterDescInput) {
+      chapterDescInput.value = chapter.desc || '';
+    }
   }
 
   /**
@@ -561,7 +572,10 @@
     const chapter = getCurrentChapter();
     if (!chapter) return;
     chapter.title = chapterTitleInput.value.trim() || chapter.id;
-    // 不再保存章节开头信息
+    // 保存章节简介
+    if (chapterDescInput) {
+      chapter.desc = chapterDescInput.value.trim();
+    }
     renderChapterList();
     alert('章节已保存。');
   }
@@ -719,6 +733,18 @@
         flowNodeElements[node.id] = { el: el, chapterId: chapter.id };
       });
       flowchartContainer.appendChild(cont);
+
+      // 如果章节有简介，则在章节容器下方显示
+      if (chapter.desc) {
+        const descEl = document.createElement('div');
+        descEl.className = 'chapter-desc';
+        descEl.textContent = chapter.desc;
+        // 放置在章节容器下方 8px 处
+        const contHeight = parseFloat(cont.style.height) || cont.offsetHeight || 0;
+        descEl.style.left = chapter.x + 'px';
+        descEl.style.top = (chapter.y + contHeight + 8) + 'px';
+        flowchartContainer.appendChild(descEl);
+      }
     });
     // 绘制连线
     drawConnections();
@@ -971,8 +997,17 @@
     const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
     if (!node) return;
     node.dialogues.forEach((dlg, index) => {
+      // 使用 flex 布局展示对话行：左侧头像，右侧控件
       const wrapper = document.createElement('div');
       wrapper.className = 'dialogue-item';
+      // 头像
+      const avatarEl = document.createElement('img');
+      avatarEl.className = 'dialogue-avatar';
+      wrapper.appendChild(avatarEl);
+      // 右侧容器
+      const bodyEl = document.createElement('div');
+      bodyEl.className = 'dialogue-body';
+      wrapper.appendChild(bodyEl);
       // 角色选择
       const charSelect = document.createElement('select');
       const defaultOption = document.createElement('option');
@@ -986,9 +1021,8 @@
         charSelect.appendChild(opt);
       });
       charSelect.value = dlg.character || '';
-      wrapper.appendChild(charSelect);
-
-      // 立绘选择（根据所选角色动态变化）
+      bodyEl.appendChild(charSelect);
+      // 立绘选择
       const spriteSelect = document.createElement('select');
       function updateSpriteOptions() {
         spriteSelect.innerHTML = '';
@@ -1001,7 +1035,6 @@
             opt.textContent = spr.label;
             spriteSelect.appendChild(opt);
           });
-          // 如果当前 dlg.sprite 不在列表中，则重置
           const labels = charObj.sprites.map(s => s.label);
           if (!labels.includes(dlg.sprite)) {
             dlg.sprite = charObj.sprites[0].label;
@@ -1015,11 +1048,9 @@
         }
         spriteSelect.value = dlg.sprite || '';
       }
-      // 初始化 sprite options
       updateSpriteOptions();
-      wrapper.appendChild(spriteSelect);
-
-      // 立绘站位选择（左/右）
+      bodyEl.appendChild(spriteSelect);
+      // 站位选择
       const posSelect = document.createElement('select');
       const posLeftOpt = document.createElement('option');
       posLeftOpt.value = 'left';
@@ -1029,14 +1060,10 @@
       posRightOpt.textContent = '右侧';
       posSelect.appendChild(posLeftOpt);
       posSelect.appendChild(posRightOpt);
-      // 默认站位：如果 dlg.position 未定义，则默认为左侧
       posSelect.value = dlg.position || 'left';
-      posSelect.onchange = () => {
-        dlg.position = posSelect.value;
-      };
-      wrapper.appendChild(posSelect);
-
-      // 镜像选择（是否左右镜像立绘）
+      posSelect.onchange = () => { dlg.position = posSelect.value; };
+      bodyEl.appendChild(posSelect);
+      // 镜像选择
       const mirrorSelect = document.createElement('select');
       const mirrorOff = document.createElement('option');
       mirrorOff.value = 'false';
@@ -1047,12 +1074,9 @@
       mirrorSelect.appendChild(mirrorOff);
       mirrorSelect.appendChild(mirrorOn);
       mirrorSelect.value = dlg.mirror ? 'true' : 'false';
-      mirrorSelect.onchange = () => {
-        dlg.mirror = mirrorSelect.value === 'true';
-      };
-      wrapper.appendChild(mirrorSelect);
-
-      // 大小选择（全身/半身）
+      mirrorSelect.onchange = () => { dlg.mirror = mirrorSelect.value === 'true'; };
+      bodyEl.appendChild(mirrorSelect);
+      // 大小选择
       const sizeSelect = document.createElement('select');
       const sizeFull = document.createElement('option');
       sizeFull.value = 'full';
@@ -1063,18 +1087,36 @@
       sizeSelect.appendChild(sizeFull);
       sizeSelect.appendChild(sizeHalf);
       sizeSelect.value = dlg.size || 'full';
-      sizeSelect.onchange = () => {
-        dlg.size = sizeSelect.value;
-      };
-      wrapper.appendChild(sizeSelect);
-
+      sizeSelect.onchange = () => { dlg.size = sizeSelect.value; };
+      bodyEl.appendChild(sizeSelect);
+      // 水平位移滑条
+      const offsetRow = document.createElement('div');
+      offsetRow.className = 'offset-row';
+      const offsetLabel = document.createElement('label');
+      offsetLabel.textContent = '水平位移';
+      const offsetRange = document.createElement('input');
+      offsetRange.type = 'range';
+      offsetRange.min = -50;
+      offsetRange.max = 50;
+      offsetRange.step = 1;
+      offsetRange.value = typeof dlg.offsetX === 'number' ? dlg.offsetX : 0;
+      const offsetVal = document.createElement('span');
+      offsetVal.textContent = offsetRange.value + '%';
+      offsetRange.addEventListener('input', () => {
+        dlg.offsetX = Number(offsetRange.value);
+        offsetVal.textContent = offsetRange.value + '%';
+      });
+      offsetRow.appendChild(offsetLabel);
+      offsetRow.appendChild(offsetRange);
+      offsetRow.appendChild(offsetVal);
+      bodyEl.appendChild(offsetRow);
       // 对话文本输入
       const textInput = document.createElement('input');
       textInput.type = 'text';
       textInput.placeholder = '对话文本';
       textInput.value = dlg.text;
-      wrapper.appendChild(textInput);
-
+      textInput.onchange = () => { dlg.text = textInput.value; };
+      bodyEl.appendChild(textInput);
       // 语音上传
       const audioInput = document.createElement('input');
       audioInput.type = 'file';
@@ -1083,26 +1125,11 @@
         const file = ev.target.files[0];
         if (file) {
           const reader = new FileReader();
-          reader.onload = (evt) => {
-            dlg.audio = evt.target.result;
-          };
+          reader.onload = (evt) => { dlg.audio = evt.target.result; };
           reader.readAsDataURL(file);
         }
       };
-      wrapper.appendChild(audioInput);
-
-      // 设置初始绑定
-      charSelect.onchange = () => {
-        dlg.character = charSelect.value;
-        updateSpriteOptions();
-      };
-      spriteSelect.onchange = () => {
-        dlg.sprite = spriteSelect.value;
-      };
-      textInput.onchange = () => {
-        dlg.text = textInput.value;
-      };
-
+      bodyEl.appendChild(audioInput);
       // 删除按钮
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
@@ -1112,7 +1139,27 @@
         node.dialogues.splice(index, 1);
         renderDialogueList();
       };
-      wrapper.appendChild(removeBtn);
+      bodyEl.appendChild(removeBtn);
+      // 更新头像显示
+      function updateAvatar() {
+        const selectedName = charSelect.value;
+        const charObj = project.characterLibrary.find(c => c.name === selectedName);
+        if (charObj && charObj.avatar) {
+          avatarEl.src = charObj.avatar;
+        } else {
+          avatarEl.src = '';
+        }
+      }
+      updateAvatar();
+      // 重写角色选择改变事件：需更新立绘列表及头像
+      charSelect.onchange = () => {
+        dlg.character = charSelect.value;
+        updateSpriteOptions();
+        updateAvatar();
+      };
+      // 立绘选择改变
+      spriteSelect.onchange = () => { dlg.sprite = spriteSelect.value; };
+      // 最终插入对话列表
       dialogueListEl.insertBefore(wrapper, addDialogueBtn);
     });
   }
@@ -1122,21 +1169,22 @@
     const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
     if (!node) return;
     // 新建对话行时设置默认站位（左侧）、正常方向和全身大小
-    node.dialogues.push({ character: '', sprite: '', text: '', audio: '', position: 'left', mirror: false, size: 'full' });
+    node.dialogues.push({ character: '', sprite: '', text: '', audio: '', position: 'left', mirror: false, size: 'full', offsetX: 0 });
     renderDialogueList();
   }
 
   function collectDialogues() {
     const chapter = getCurrentChapter();
     const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
-    return node ? node.dialogues.map(d => ({
+      return node ? node.dialogues.map(d => ({
       character: d.character,
       sprite: d.sprite,
       text: d.text,
       audio: d.audio,
       position: d.position || 'left',
       mirror: !!d.mirror,
-      size: d.size || 'full'
+      size: d.size || 'full',
+      offsetX: typeof d.offsetX === 'number' ? d.offsetX : 0
     })) : [];
   }
 
@@ -1325,6 +1373,11 @@
             // 全身：适度放大并下移，露出膝盖以上
             transformStr += ' scale(1.3) translateY(15%)';
           }
+          // 水平位移：使用屏幕最长边的百分比
+          const offsetVal = typeof props.offsetX === 'number' ? props.offsetX : 0;
+          if (offsetVal) {
+            transformStr += ' translateX(' + offsetVal + 'vmax)';
+          }
           transformStr = transformStr.trim();
           if (transformStr) {
             img.style.transform = transformStr;
@@ -1353,7 +1406,7 @@
           // 按对话设置的站位、镜像和大小分配角色
           assignCharacter(dlg.character, dlg.position);
           currentSprites[dlg.character] = dlg.sprite;
-          currentProps[dlg.character] = { mirror: !!dlg.mirror, size: dlg.size || 'full' };
+          currentProps[dlg.character] = { mirror: !!dlg.mirror, size: dlg.size || 'full', offsetX: (typeof dlg.offsetX === 'number' ? dlg.offsetX : 0) };
           lastActive[dlg.character] = dialogueIndex;
         }
         updateCharacterDisplay(dlg.character);
@@ -1750,6 +1803,10 @@
             } else {
               transformStr += ' scale(1.3) translateY(15%)';
             }
+            const offsetVal = (typeof props.offsetX === 'number' ? props.offsetX : 0);
+            if (offsetVal) {
+              transformStr += ' translateX(' + offsetVal + 'vmax)';
+            }
             transformStr = transformStr.trim();
             if (transformStr) {
               img.style.transform = transformStr;
@@ -1775,7 +1832,7 @@
             // 根据对话设置的站位、镜像和大小分配角色
             assignCharacter(dlg.character, dlg.position);
             currentSprites[dlg.character] = dlg.sprite;
-            currentProps[dlg.character] = { mirror: dlg.mirror, size: dlg.size };
+            currentProps[dlg.character] = { mirror: dlg.mirror, size: dlg.size, offsetX: (typeof dlg.offsetX === 'number' ? dlg.offsetX : 0) };
             lastActive[dlg.character] = dialogueIndex;
           }
           updateCharacters(dlg.character);
@@ -1851,6 +1908,64 @@
     URL.revokeObjectURL(url);
   }
 
+  /**
+   * 导出项目中的所有文本为 CSV 文件，包括章节简介、节点标题、对话文本和选项文字。
+   * 输出的列顺序：类型、章节标题、节点标题、角色名、立绘状态、文本内容。
+   */
+  function exportAllText() {
+    const lines = [];
+    // CSV 头
+    lines.push(['类型', '章节', '节点', '角色', '立绘状态', '文本'].join(','));
+    (project.chapters || []).forEach(ch => {
+      // 章节标题及简介行
+      const chTitle = ch.title || '';
+      const chDesc = ch.desc || '';
+      lines.push(['章节', escapeCsv(chTitle), '', '', '', escapeCsv(chDesc)].join(','));
+      (ch.nodes || []).forEach(n => {
+        const nTitle = n.title || '';
+        // 节点行
+        lines.push(['节点', escapeCsv(chTitle), escapeCsv(nTitle), '', '', ''].join(','));
+        // 对话行
+        (n.dialogues || []).forEach(d => {
+          lines.push([
+            '对话',
+            escapeCsv(chTitle),
+            escapeCsv(nTitle),
+            escapeCsv(d.character || ''),
+            escapeCsv(d.sprite || ''),
+            escapeCsv(d.text || '')
+          ].join(','));
+        });
+        // 选项行
+        (n.options || []).forEach(opt => {
+          lines.push([
+            '选项',
+            escapeCsv(chTitle),
+            escapeCsv(nTitle),
+            '', '',
+            escapeCsv(opt.text || '')
+          ].join(','));
+        });
+      });
+    });
+    const csvContent = lines.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'galgame_all_texts.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+  }
+
+  // 简易 CSV 转义，确保字段中包含引号或逗号时被正确包裹
+  function escapeCsv(val) {
+    const s = String(val ?? '');
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
   // ------------------ Event bindings ------------------
 
   addNodeBtn.addEventListener('click', addNode);
@@ -1863,6 +1978,10 @@
     }
   });
   exportGameBtn.addEventListener('click', exportGameHtml);
+  // 绑定导出全部文本按钮
+  if (exportAllTextBtn) {
+    exportAllTextBtn.addEventListener('click', exportAllText);
+  }
   // addCharacterBtn.addEventListener('click', addCharacter); // 单节点角色功能已废弃
   addDialogueBtn.addEventListener('click', addDialogue);
   addOptionBtn.addEventListener('click', addOption);

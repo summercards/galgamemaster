@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galgame 剧情编辑器</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>Galgame 剧情编辑器</h1>
+      <div class="project-controls">
+        <button id="addNodeBtn">新增节点</button>
+        <button id="exportProjectBtn">导出项目JSON</button>
+        <button id="exportGameBtn">导出游戏HTML</button>
+        <button id="startPreviewBtn">从起始节点预览</button>
+        <button id="manageCharactersBtn">角色库管理</button>
+      </div>
+    </header>
+    <main>
+      <!-- 流程图区域 -->
+      <div id="flowchartWrapper">
+        <svg id="flowchartLines"></svg>
+        <div id="flowchartContainer"></div>
+      </div>
+      <!-- 编辑区域 -->
+      <section id="editor">
+        <h2 id="editorTitle">请选择一个节点进行编辑</h2>
+        <div id="editorContent" class="hidden">
+          <label>
+            节点名称
+            <input type="text" id="nodeTitle" />
+          </label>
+          <label>
+            背景图片链接
+            <input type="text" id="backgroundUrl" placeholder="https://..." />
+          </label>
+          <div id="characterList">
+            <h3>角色</h3>
+            <!-- Character inputs will be inserted here -->
+            <button id="addCharacterBtn" type="button">添加角色</button>
+          </div>
+          <div id="dialogueList">
+            <h3>对话</h3>
+            <!-- Dialogue inputs will be inserted here -->
+            <button id="addDialogueBtn" type="button">添加对话行</button>
+          </div>
+          <div id="optionsList">
+            <h3>选项</h3>
+            <!-- Choice inputs will be inserted here -->
+            <button id="addOptionBtn" type="button">添加选项</button>
+          </div>
+          <div class="editor-actions">
+            <button id="saveNodeBtn" type="button">保存节点</button>
+            <button id="previewNodeBtn" type="button">从此节点预览</button>
+            <button id="deleteNodeBtn" type="button">删除节点</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <!-- Preview overlay -->
+  <div id="previewOverlay" class="hidden">
+    <div id="previewBackground"></div>
+    <div id="previewContent"></div>
+  </div>
+
+  <!-- Character Library Modal -->
+  <div id="characterLibraryModal" class="hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <h2>角色库管理</h2>
+      <div id="libraryList">
+        <!-- Character library items will be rendered here -->
+      </div>
+      <div class="modal-actions">
+        <button id="addLibraryCharBtn" type="button">添加角色</button>
+        <button id="saveLibraryBtn" type="button">保存并关闭</button>
+      </div>
+    </div>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>

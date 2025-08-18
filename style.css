@@ -1,0 +1,298 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background-color: #f7f7f7;
+  color: #333;
+}
+
+header {
+  background-color: #3f51b5;
+  color: white;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+header h1 {
+  margin: 0;
+}
+
+.project-controls button {
+  margin-left: 0.5rem;
+  padding: 0.5rem 1rem;
+  border: none;
+  background-color: #fff;
+  color: #3f51b5;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background-color 0.2s;
+}
+
+.project-controls button:hover {
+  background-color: #ececec;
+}
+
+main {
+  display: flex;
+  height: calc(100vh - 80px);
+}
+
+/* 流程图容器和编辑区域按左右布局 */
+#flowchartWrapper {
+  width: 50%;
+  position: relative;
+  background-color: #fafafa;
+  border-right: 1px solid #ddd;
+  overflow: auto;
+}
+
+/* 用于绘制连线的 SVG */
+#flowchartLines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* 具体的节点容器 */
+#flowchartContainer {
+  position: relative;
+  min-width: 800px;
+  min-height: 600px;
+}
+
+/* 单个流程图节点样式 */
+.flow-node {
+  position: absolute;
+  padding: 0.5rem 0.75rem;
+  background-color: #ffffff;
+  border: 1px solid #3f51b5;
+  border-radius: 4px;
+  cursor: move;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  user-select: none;
+}
+
+/* 当前选中的节点高亮 */
+.flow-node.selected {
+  background-color: #e0e7ff;
+  border-color: #3f51b5;
+}
+
+#editor {
+  flex: 1;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+#editor label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+#editor input[type="text"] {
+  width: 100%;
+  padding: 0.5rem;
+  margin-top: 0.25rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  margin: 0.25rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  background-color: #3f51b5;
+  color: white;
+  font-weight: bold;
+  transition: background-color 0.2s;
+}
+
+button:hover {
+  background-color: #303f9f;
+}
+
+.editor-actions {
+  margin-top: 1rem;
+}
+
+#characterList,
+#dialogueList,
+#optionsList {
+  margin-top: 1rem;
+  border-top: 1px solid #ddd;
+  padding-top: 0.5rem;
+}
+
+#characterList .character-item,
+#dialogueList .dialogue-item,
+#optionsList .option-item {
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+  background-color: #fff;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.remove-btn {
+  margin-left: 0.5rem;
+  background-color: #e53935;
+}
+
+.remove-btn:hover {
+  background-color: #c62828;
+}
+
+.hidden {
+  display: none;
+}
+
+/* Preview overlay */
+#previewOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.85);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  color: white;
+}
+
+/* Hide the preview overlay when the hidden class is applied. The id selector has higher specificity,
+   so we need to explicitly override it here. */
+#previewOverlay.hidden {
+  display: none !important;
+}
+
+#previewBackground {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(1px);
+  z-index: -1;
+}
+
+#previewContent {
+  width: 100%;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* Character Library Modal */
+#characterLibraryModal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+}
+
+#characterLibraryModal.hidden {
+  display: none !important;
+}
+
+#characterLibraryModal .modal-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: -1;
+}
+
+#characterLibraryModal .modal-content {
+  background: #fff;
+  color: #333;
+  padding: 1rem;
+  border-radius: 6px;
+  max-width: 600px;
+  width: 90%;
+  max-height: 80%;
+  overflow-y: auto;
+}
+
+#libraryList .library-item {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  background: #f9f9f9;
+}
+
+#libraryList .library-item input[type="text"],
+#libraryList .library-item textarea {
+  width: 100%;
+  margin-top: 0.25rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+#libraryList .remove-btn {
+  background-color: #e53935;
+  color: #fff;
+}
+
+#libraryList .remove-btn:hover {
+  background-color: #c62828;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+.modal-actions button {
+  margin-left: 0.5rem;
+}
+
+#previewContent .dialogue-text {
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+}
+
+#previewContent .character-name {
+  font-weight: bold;
+  margin-right: 0.5rem;
+  color: #ffeb3b;
+}
+
+#previewContent .choice-buttons {
+  margin-top: 1rem;
+}
+
+#previewContent .choice-buttons button {
+  margin-right: 0.5rem;
+  background-color: #f5a623;
+  color: #fff;
+}
+
+#previewContent .choice-buttons button:hover {
+  background-color: #f57c00;
+}

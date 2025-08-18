@@ -20,7 +20,10 @@
         <button id="importProjectBtn">导入工程</button>
         <!-- 隐藏的文件输入用于导入工程 -->
         <input type="file" id="importProjectFile" accept=".json" style="display: none;" />
+        <button id="addChapterBtn">新增章节</button>
       </div>
+      <!-- 章节列表 -->
+      <div id="chapterList" class="chapter-list"></div>
     </header>
     <main>
       <!-- 流程图区域 -->
@@ -58,6 +61,34 @@
             <button id="saveNodeBtn" type="button">保存节点</button>
             <button id="previewNodeBtn" type="button">从此节点预览</button>
             <button id="deleteNodeBtn" type="button">删除节点</button>
+          </div>
+        </div>
+        <!-- 章节编辑区域 -->
+        <div id="chapterEditor" class="hidden">
+          <h3>章节设置</h3>
+          <label>
+            章节标题
+            <input type="text" id="chapterTitle" />
+          </label>
+          <label>
+            开头标题
+            <input type="text" id="chapterIntroTitle" />
+          </label>
+          <label>
+            开头描述
+            <textarea id="chapterIntroDesc" rows="3"></textarea>
+          </label>
+          <label>
+            开头背景
+            <input type="file" id="chapterIntroBg" accept="image/*" />
+          </label>
+          <label>
+            开头 BGM
+            <input type="file" id="chapterIntroBgm" accept="audio/*" />
+          </label>
+          <div class="editor-actions">
+            <button id="saveChapterBtn" type="button">保存章节</button>
+            <button id="previewChapterBtn" type="button">从章节开始预览</button>
           </div>
         </div>
       </section>

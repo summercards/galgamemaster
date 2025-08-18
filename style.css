@@ -228,6 +228,42 @@ button:hover {
   filter: grayscale(50%);
 }
 
+/* 章节列表样式 */
+.chapter-list {
+  padding: 0.5rem;
+  border-bottom: 1px solid #ddd;
+}
+.chapter-list button {
+  margin-right: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid #3f51b5;
+  background: #fff;
+  color: #3f51b5;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.chapter-list button.selected {
+  background: #e0e7ff;
+  color: #3f51b5;
+}
+
+/* 章节编辑器样式 */
+#chapterEditor label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+#chapterEditor input[type="text"], #chapterEditor textarea {
+  width: 100%;
+  padding: 0.5rem;
+  margin-top: 0.25rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+#chapterEditor input[type="file"] {
+  margin-top: 0.25rem;
+}
+
 /* Character Library Modal */
 #characterLibraryModal {
   position: fixed;

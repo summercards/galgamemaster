@@ -116,14 +116,50 @@
   <!-- Character Library Modal -->
   <div id="characterLibraryModal" class="hidden">
     <div class="modal-backdrop"></div>
-    <div class="modal-content">
+    <div class="modal-content character-library-modal">
       <h2>角色库管理</h2>
-      <div id="libraryList">
-        <!-- Character library items will be rendered here -->
+      <!-- 两列布局：左侧角色列表，右侧角色详情 -->
+      <div class="character-library-content">
+        <div id="characterListPanel" class="character-list-panel">
+          <!-- 角色列表项将在这里渲染 -->
+          <button id="addLibraryCharBtn" type="button">添加角色</button>
+        </div>
+        <div id="characterDetailsPanel" class="character-details-panel">
+          <!-- 角色详情将在这里渲染 -->
+        </div>
       </div>
       <div class="modal-actions">
-        <button id="addLibraryCharBtn" type="button">添加角色</button>
         <button id="saveLibraryBtn" type="button">保存并关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu Editor Modal -->
+  <div id="menuEditorModal" class="hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content menu-editor-modal">
+      <h2>菜单设置</h2>
+      <div class="menu-editor-content">
+        <label>
+          菜单标题
+          <input type="text" id="menuModalTitle" />
+        </label>
+        <label>
+          菜单描述
+          <textarea id="menuModalDesc" rows="3"></textarea>
+        </label>
+        <label>
+          菜单背景
+          <input type="file" id="menuModalBg" accept="image/*" />
+        </label>
+        <label>
+          菜单 BGM
+          <input type="file" id="menuModalBgm" accept="audio/*" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="saveMenuModalBtn" type="button">保存</button>
+        <button id="previewMenuModalBtn" type="button">预览</button>
       </div>
     </div>
   </div>

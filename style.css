@@ -61,8 +61,6 @@ main {
   height: 100%;
   pointer-events: none;
   overflow: visible;
-  /* 提高连线绘制层级，使其不被章节容器遮挡 */
-  z-index: 0;
 }
 
 /* 具体的节点容器 */
@@ -70,8 +68,6 @@ main {
   position: relative;
   min-width: 800px;
   min-height: 600px;
-  /* 设置容器层级高于连线，但低于节点 */
-  z-index: 1;
 }
 
 /* 单个流程图节点样式 */
@@ -84,8 +80,6 @@ main {
   cursor: move;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
   user-select: none;
-  /* 确保节点位于连线之上 */
-  z-index: 2;
 }
 
 /* 当前选中的节点高亮 */
@@ -151,12 +145,6 @@ button:hover {
   border-radius: 4px;
 }
 
-/* 在对话条目中，立绘控制下拉框和输入框的间距 */
-#dialogueList select {
-  margin-right: 0.5rem;
-  margin-top: 0.25rem;
-}
-
 .remove-btn {
   margin-left: 0.5rem;
   background-color: #e53935;
@@ -210,10 +198,9 @@ button:hover {
   left: 50%;
   transform: translateX(-50%);
   width: 90%;
-  /* 增大 padding 与高度，让对话框更接近实际 galgame 效果 */
-  padding: 2rem;
-  /* 增加底部间距，使对话框离底部更远 */
-  margin-bottom: 3rem;
+  /* 增加 padding 和 margin 使对话框更大，更靠近视觉小说效果 */
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
   background: rgba(0, 0, 0, 0.6);
   border-radius: 8px;
   box-sizing: border-box;
@@ -222,7 +209,8 @@ button:hover {
 /* 新增：角色立绘容器 */
 #previewCharacters {
   position: absolute;
-  bottom: 20%;
+  /* 调整角色容器的底部位置，使角色整体更靠下，呈现膝盖以上画面 */
+  bottom: 12%;
   left: 0;
   width: 100%;
   display: flex;
@@ -243,20 +231,13 @@ button:hover {
 }
 
 /* 章节容器样式 */
-/*
- * 章节容器样式
- * 使用透明背景以便可以透过看到连接线，
- * 仅显示虚线边框。保留一定 padding 用于放置内部节点。
- */
 .chapter-container {
   position: absolute;
   border: 2px dashed #9e9e9e;
   border-radius: 8px;
   padding: 0.5rem;
-  /* 透明背景，避免遮挡章节内的连线 */
+  /* 使章节容器透明以便显示内部节点连线 */
   background-color: transparent;
-  /* 将章节容器放置在连线层上方，以防止连线被完全覆盖 */
-  z-index: 1;
 }
 /* 章节标题样式 */
 .chapter-title {
@@ -321,7 +302,25 @@ button:hover {
   z-index: 2000;
 }
 
+/* 菜单编辑模态框的容器与角色库模态框一致 */
+#menuEditorModal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+}
+
 #characterLibraryModal.hidden {
+  display: none !important;
+}
+
+/* 隐藏菜单编辑模态框 */
+#menuEditorModal.hidden {
   display: none !important;
 }
 
@@ -335,15 +334,151 @@ button:hover {
   z-index: -1;
 }
 
-#characterLibraryModal .modal-content {
+/* 菜单编辑模态框的遮罩 */
+#menuEditorModal .modal-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: -1;
+}
+
+/* 通用模态框内容样式 */
+#characterLibraryModal .modal-content,
+#menuEditorModal .modal-content {
   background: #fff;
   color: #333;
   padding: 1rem;
   border-radius: 6px;
-  max-width: 600px;
-  width: 90%;
-  max-height: 80%;
+  box-sizing: border-box;
+}
+
+/* 角色库模态框采用更宽的布局，并使用 flex 布局 */
+#characterLibraryModal .modal-content.character-library-modal {
+  width: 80vw;
+  max-width: 1200px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 角色库内容区域两列布局 */
+.character-library-content {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+
+/* 左侧角色列表面板 */
+.character-list-panel {
+  width: 30%;
+  max-width: 300px;
+  border-right: 1px solid #ddd;
+  padding-right: 0.5rem;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 每个角色项样式 */
+.character-list-panel .character-item {
+  display: flex;
+  align-items: center;
+  padding: 0.5rem;
+  margin-bottom: 0.5rem;
+  background: #f5f5f5;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.character-list-panel .character-item:hover {
+  background: #e0e0e0;
+}
+.character-list-panel .character-item.selected {
+  background: #d1d9ff;
+  border-color: #3f51b5;
+}
+.character-list-panel .character-item img {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 50%;
+  margin-right: 0.5rem;
+}
+
+/* 左侧添加角色按钮居底 */
+.character-list-panel #addLibraryCharBtn {
+  margin-top: auto;
+  margin-bottom: 0.5rem;
+}
+
+/* 右侧角色详情面板 */
+.character-details-panel {
+  flex: 1;
+  padding-left: 1rem;
+  overflow-y: auto;
+}
+.character-details-panel label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+.character-details-panel input[type="text"],
+.character-details-panel textarea {
+  width: 100%;
+  padding: 0.5rem;
+  margin-top: 0.25rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+.character-details-panel input[type="file"] {
+  margin-top: 0.25rem;
+}
+
+/* 角色详情中的头像预览 */
+.character-avatar-preview {
+  display: block;
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 50%;
+  margin-bottom: 0.5rem;
+}
+
+/* 角色详情立绘列表样式重用之前的类 */
+.character-details-panel .sprites-container {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px dashed #ccc;
+  border-radius: 4px;
+  background-color: #fafafa;
+}
+
+/* 菜单编辑模态框样式 */
+#menuEditorModal .modal-content.menu-editor-modal {
+  width: 400px;
+  max-width: 90vw;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+#menuEditorModal .menu-editor-content label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+#menuEditorModal .menu-editor-content input[type="text"],
+#menuEditorModal .menu-editor-content textarea {
+  width: 100%;
+  padding: 0.5rem;
+  margin-top: 0.25rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+#menuEditorModal .menu-editor-content input[type="file"] {
+  margin-top: 0.25rem;
 }
 
 #libraryList .library-item {

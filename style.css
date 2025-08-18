@@ -170,7 +170,7 @@ button:hover {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  align-items: center;
+  align-items: stretch;
   color: white;
 }
 
@@ -193,9 +193,39 @@ button:hover {
 }
 
 #previewContent {
-  width: 100%;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90%;
   padding: 1rem;
+  margin-bottom: 1rem;
   background: rgba(0, 0, 0, 0.6);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+/* 新增：角色立绘容器 */
+#previewCharacters {
+  position: absolute;
+  bottom: 20%;
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 5%;
+  pointer-events: none;
+}
+
+#previewCharacters img {
+  max-height: 70vh;
+  object-fit: contain;
+  transition: opacity 0.3s;
+}
+
+#previewCharacters img.inactive {
+  opacity: 0.4;
+  filter: grayscale(50%);
 }
 
 /* Character Library Modal */
@@ -252,6 +282,28 @@ button:hover {
   padding: 0.5rem;
   border: 1px solid #ccc;
   border-radius: 4px;
+}
+
+/* 立绘列表内部样式 */
+.sprites-container {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 1px dashed #ccc;
+  border-radius: 4px;
+  background-color: #fafafa;
+}
+.sprites-container .sprite-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.sprites-container .sprite-item input[type="text"] {
+  flex: 1;
+  margin-right: 0.5rem;
+}
+.sprites-container .sprite-item input[type="file"] {
+  flex: 1;
+  margin-right: 0.5rem;
 }
 
 #libraryList .remove-btn {

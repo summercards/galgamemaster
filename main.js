@@ -36,10 +36,13 @@
   const editorTitleEl = document.getElementById('editorTitle');
   const editorContentEl = document.getElementById('editorContent');
   const nodeTitleInput = document.getElementById('nodeTitle');
-  const backgroundUrlInput = document.getElementById('backgroundUrl');
+  // 文件输入：背景图片与 BGM
+  const backgroundFileInput = document.getElementById('backgroundFile');
+  const bgmFileInput = document.getElementById('bgmFile');
 
-  const characterListEl = document.getElementById('characterList');
-  const addCharacterBtn = document.getElementById('addCharacterBtn');
+  // 旧的节点角色元素已废弃
+  // const characterListEl = document.getElementById('characterList');
+  // const addCharacterBtn = document.getElementById('addCharacterBtn');
 
   const dialogueListEl = document.getElementById('dialogueList');
   const addDialogueBtn = document.getElementById('addDialogueBtn');
@@ -51,11 +54,51 @@
   const previewNodeBtn = document.getElementById('previewNodeBtn');
   const deleteNodeBtn = document.getElementById('deleteNodeBtn');
 
+  // 新增：保存/导入工程按钮和文件输入
+  const saveProjectBtn = document.getElementById('saveProjectBtn');
+  const importProjectBtn = document.getElementById('importProjectBtn');
+  const importProjectFile = document.getElementById('importProjectFile');
+
   const previewOverlay = document.getElementById('previewOverlay');
   const previewBackground = document.getElementById('previewBackground');
   const previewContent = document.getElementById('previewContent');
 
   let currentNodeId = null;
+
+  // 全局预览 BGM 音频
+  let previewBgmAudio = null;
+
+  // 监听背景图片和 BGM 上传
+  if (backgroundFileInput) {
+    backgroundFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const node = project.nodes.find(n => n.id === currentNodeId);
+          if (node) {
+            node.background = ev.target.result;
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  }
+  if (bgmFileInput) {
+    bgmFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const node = project.nodes.find(n => n.id === currentNodeId);
+          if (node) {
+            node.bgm = ev.target.result;
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  }
 
   // ------------------ Character Library Handling ------------------
 
@@ -88,7 +131,7 @@
     project.characterLibrary.forEach((char, index) => {
       const item = document.createElement('div');
       item.className = 'library-item';
-      // 名字
+      // 角色名
       const nameLabel = document.createElement('label');
       nameLabel.textContent = '角色名';
       const nameInput = document.createElement('input');
@@ -99,18 +142,7 @@
       };
       nameLabel.appendChild(nameInput);
       item.appendChild(nameLabel);
-      // 立绘链接
-      const spriteLabel = document.createElement('label');
-      spriteLabel.textContent = '立绘链接';
-      const spriteInput = document.createElement('input');
-      spriteInput.type = 'text';
-      spriteInput.value = char.sprite || '';
-      spriteInput.onchange = () => {
-        char.sprite = spriteInput.value;
-      };
-      spriteLabel.appendChild(spriteInput);
-      item.appendChild(spriteLabel);
-      // 描述信息（可选）
+      // 描述
       const descLabel = document.createElement('label');
       descLabel.textContent = '描述';
       const descInput = document.createElement('textarea');
@@ -121,11 +153,76 @@
       };
       descLabel.appendChild(descInput);
       item.appendChild(descLabel);
-      // 删除按钮
+      // 立绘列表容器
+      const spritesContainer = document.createElement('div');
+      spritesContainer.className = 'sprites-container';
+      // 标题
+      const spritesTitle = document.createElement('h4');
+      spritesTitle.textContent = '立绘状态';
+      spritesContainer.appendChild(spritesTitle);
+      // 确保 sprites 数组存在
+      if (!char.sprites) char.sprites = [];
+      char.sprites.forEach((spr, sIdx) => {
+        const sprItem = document.createElement('div');
+        sprItem.className = 'sprite-item';
+        // 状态标签输入
+        const labelInput = document.createElement('input');
+        labelInput.type = 'text';
+        labelInput.placeholder = '状态名，例如 待机';
+        labelInput.value = spr.label || '';
+        labelInput.onchange = () => {
+          spr.label = labelInput.value;
+        };
+        sprItem.appendChild(labelInput);
+        // 文件上传
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        fileInput.onchange = (e) => {
+          const file = e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              spr.data = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+          }
+        };
+        sprItem.appendChild(fileInput);
+        // 如果已有数据，显示提示
+        if (spr.data) {
+          const preview = document.createElement('span');
+          preview.textContent = '已上传';
+          preview.style.marginLeft = '0.5rem';
+          sprItem.appendChild(preview);
+        }
+        // 删除此立绘
+        const removeSprBtn = document.createElement('button');
+        removeSprBtn.className = 'remove-btn';
+        removeSprBtn.type = 'button';
+        removeSprBtn.textContent = '删除立绘';
+        removeSprBtn.onclick = () => {
+          char.sprites.splice(sIdx, 1);
+          renderCharacterLibrary();
+        };
+        sprItem.appendChild(removeSprBtn);
+        spritesContainer.appendChild(sprItem);
+      });
+      // 添加立绘按钮
+      const addSpriteBtn = document.createElement('button');
+      addSpriteBtn.type = 'button';
+      addSpriteBtn.textContent = '添加立绘';
+      addSpriteBtn.onclick = () => {
+        char.sprites.push({ label: '', data: '' });
+        renderCharacterLibrary();
+      };
+      spritesContainer.appendChild(addSpriteBtn);
+      item.appendChild(spritesContainer);
+      // 删除角色按钮
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
       removeBtn.type = 'button';
-      removeBtn.textContent = '删除';
+      removeBtn.textContent = '删除角色';
       removeBtn.onclick = () => {
         project.characterLibrary.splice(index, 1);
         renderCharacterLibrary();
@@ -139,7 +236,7 @@
    * 向角色库添加一个新角色。
    */
   function addLibraryCharacter() {
-    project.characterLibrary.push({ name: '', sprite: '', description: '' });
+    project.characterLibrary.push({ name: '', description: '', sprites: [] });
     renderCharacterLibrary();
   }
 
@@ -346,9 +443,12 @@
     editorTitleEl.textContent = `正在编辑 ${node.title || id}`;
     editorContentEl.classList.remove('hidden');
     nodeTitleInput.value = node.title || '';
-    backgroundUrlInput.value = node.background || '';
-    // Render characters, dialogues, options
-    renderCharacterList();
+    // 文件输入无法直接设置 value，如果需要显示预览可另行实现
+    // Render dialogues and options.  We no longer use per-node character lists,
+    // so avoid calling renderCharacterList (it was removed).  If called,
+    // it would throw and prevent the dialogue and options from updating when
+    // switching nodes, leading to stale UI such as Node2 showing Node1's
+    // dialogues.  See https://github.com/ for details.
     renderDialogueList();
     renderOptionsList();
   }
@@ -359,7 +459,8 @@
       id,
       title: `节点 ${project.nodes.length + 1}`,
       background: '',
-      characters: [],
+      bgm: '',
+      // characters 属性已废弃
       dialogues: [],
       options: [],
       // 默认位置按序排列，横向间隔 150 像素，纵向 50 像素
@@ -398,67 +499,16 @@
     const node = project.nodes.find(n => n.id === currentNodeId);
     if (!node) return;
     node.title = nodeTitleInput.value.trim() || node.id;
-    node.background = backgroundUrlInput.value.trim();
-    node.characters = collectCharacters();
+    // node.background 和 node.bgm 在文件选择事件中已更新
+    // 保存标题
     node.dialogues = collectDialogues();
     node.options = collectOptions();
     updateNodeList();
     alert('节点已保存。');
   }
 
-  // ------------------ Character handling ------------------
-
-  function renderCharacterList() {
-    // Clear existing items except header and add button
-    // Remove all character-item elements
-    Array.from(characterListEl.querySelectorAll('.character-item')).forEach(el => el.remove());
-    const node = project.nodes.find(n => n.id === currentNodeId);
-    if (!node) return;
-    node.characters.forEach((char, index) => {
-      const wrapper = document.createElement('div');
-      wrapper.className = 'character-item';
-      // Name input
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.placeholder = '角色名';
-      nameInput.value = char.name;
-      nameInput.onchange = () => {
-        char.name = nameInput.value;
-      };
-      wrapper.appendChild(nameInput);
-      // Sprite URL input
-      const spriteInput = document.createElement('input');
-      spriteInput.type = 'text';
-      spriteInput.placeholder = '立绘链接';
-      spriteInput.value = char.sprite || '';
-      spriteInput.onchange = () => {
-        char.sprite = spriteInput.value;
-      };
-      wrapper.appendChild(spriteInput);
-      // Remove button
-      const removeBtn = document.createElement('button');
-      removeBtn.className = 'remove-btn';
-      removeBtn.textContent = '删除';
-      removeBtn.onclick = () => {
-        node.characters.splice(index, 1);
-        renderCharacterList();
-      };
-      wrapper.appendChild(removeBtn);
-      characterListEl.insertBefore(wrapper, addCharacterBtn);
-    });
-  }
-
-  function addCharacter() {
-    const node = project.nodes.find(n => n.id === currentNodeId);
-    if (!node) return;
-    node.characters.push({ name: '', sprite: '' });
-    renderCharacterList();
-  }
-
-  function collectCharacters() {
-    const node = project.nodes.find(n => n.id === currentNodeId);
-    return node ? node.characters.map(c => ({ name: c.name, sprite: c.sprite })) : [];
-  }
+  // ------------------ 已废弃单节点角色处理 ------------------
+  // 角色列表相关函数已废弃，因为现在使用全局角色库和对话选择来控制角色出场。
 
   // ------------------ Dialogue handling ------------------
 
@@ -469,14 +519,12 @@
     node.dialogues.forEach((dlg, index) => {
       const wrapper = document.createElement('div');
       wrapper.className = 'dialogue-item';
-      // Character select
+      // 角色选择
       const charSelect = document.createElement('select');
-      // 第一项为旁白
       const defaultOption = document.createElement('option');
       defaultOption.value = '';
       defaultOption.textContent = '[旁白]';
       charSelect.appendChild(defaultOption);
-      // 从全局角色库加载选项
       project.characterLibrary.forEach(ch => {
         const opt = document.createElement('option');
         opt.value = ch.name;
@@ -484,23 +532,79 @@
         charSelect.appendChild(opt);
       });
       charSelect.value = dlg.character || '';
-      charSelect.onchange = () => {
-        dlg.character = charSelect.value;
-      };
       wrapper.appendChild(charSelect);
-      // Text input
+
+      // 立绘选择（根据所选角色动态变化）
+      const spriteSelect = document.createElement('select');
+      function updateSpriteOptions() {
+        spriteSelect.innerHTML = '';
+        const selectedName = charSelect.value;
+        const charObj = project.characterLibrary.find(c => c.name === selectedName);
+        if (charObj && charObj.sprites && charObj.sprites.length > 0) {
+          charObj.sprites.forEach(spr => {
+            const opt = document.createElement('option');
+            opt.value = spr.label;
+            opt.textContent = spr.label;
+            spriteSelect.appendChild(opt);
+          });
+          // 如果当前 dlg.sprite 不在列表中，则重置
+          const labels = charObj.sprites.map(s => s.label);
+          if (!labels.includes(dlg.sprite)) {
+            dlg.sprite = charObj.sprites[0].label;
+          }
+        } else {
+          const emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = '无立绘';
+          spriteSelect.appendChild(emptyOpt);
+          dlg.sprite = '';
+        }
+        spriteSelect.value = dlg.sprite || '';
+      }
+      // 初始化 sprite options
+      updateSpriteOptions();
+      wrapper.appendChild(spriteSelect);
+
+      // 对话文本输入
       const textInput = document.createElement('input');
       textInput.type = 'text';
       textInput.placeholder = '对话文本';
       textInput.value = dlg.text;
+      wrapper.appendChild(textInput);
+
+      // 语音上传
+      const audioInput = document.createElement('input');
+      audioInput.type = 'file';
+      audioInput.accept = 'audio/*';
+      audioInput.onchange = (ev) => {
+        const file = ev.target.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            dlg.audio = evt.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      };
+      wrapper.appendChild(audioInput);
+
+      // 设置初始绑定
+      charSelect.onchange = () => {
+        dlg.character = charSelect.value;
+        updateSpriteOptions();
+      };
+      spriteSelect.onchange = () => {
+        dlg.sprite = spriteSelect.value;
+      };
       textInput.onchange = () => {
         dlg.text = textInput.value;
       };
-      wrapper.appendChild(textInput);
-      // Remove button
+
+      // 删除按钮
       const removeBtn = document.createElement('button');
       removeBtn.className = 'remove-btn';
       removeBtn.textContent = '删除';
+      removeBtn.type = 'button';
       removeBtn.onclick = () => {
         node.dialogues.splice(index, 1);
         renderDialogueList();
@@ -513,13 +617,13 @@
   function addDialogue() {
     const node = project.nodes.find(n => n.id === currentNodeId);
     if (!node) return;
-    node.dialogues.push({ character: '', text: '' });
+    node.dialogues.push({ character: '', sprite: '', text: '', audio: '' });
     renderDialogueList();
   }
 
   function collectDialogues() {
     const node = project.nodes.find(n => n.id === currentNodeId);
-    return node ? node.dialogues.map(d => ({ character: d.character, text: d.text })) : [];
+    return node ? node.dialogues.map(d => ({ character: d.character, sprite: d.sprite, text: d.text, audio: d.audio })) : [];
   }
 
   // ------------------ Options handling ------------------
@@ -597,19 +701,88 @@
       alert('未找到节点。');
       return;
     }
-    // Save current scroll position to restore later if needed
     // Setup preview overlay
     previewOverlay.classList.remove('hidden');
     previewBackground.style.backgroundImage = node.background ? `url('${node.background}')` : 'none';
-    // Copy dialogues and options so we can iterate without modifying the original
-    let dialogueIndex = 0;
+    // 停止之前的 BGM
+    if (previewBgmAudio) {
+      try { previewBgmAudio.pause(); } catch (err) {}
+      previewBgmAudio = null;
+    }
+    // 播放本节点 BGM
+    if (node.bgm) {
+      previewBgmAudio = new Audio(node.bgm);
+      previewBgmAudio.loop = true;
+      previewBgmAudio.play();
+    }
 
+    // 动态角色显示：最多两人同时在屏幕上。新角色出现时顶掉最久未说话的角色。
+    const previewCharsEl = document.getElementById('previewCharacters');
+    // 两个站位：left 和 right
+    const charSlots = { left: null, right: null };
+    const lastActive = {};
+    const currentSprites = {};
+    function assignCharacter(ch) {
+      // 如果已经占用某个位置，则不替换
+      if (charSlots.left === ch || charSlots.right === ch) return;
+      // 如果有空位，直接放入
+      if (charSlots.left === null) {
+        charSlots.left = ch;
+        return;
+      }
+      if (charSlots.right === null) {
+        charSlots.right = ch;
+        return;
+      }
+      // 没有空位，淘汰最久未说话的角色
+      const leftLast = lastActive[charSlots.left] ?? -1;
+      const rightLast = lastActive[charSlots.right] ?? -1;
+      if (leftLast <= rightLast) {
+        delete lastActive[charSlots.left];
+        charSlots.left = ch;
+      } else {
+        delete lastActive[charSlots.right];
+        charSlots.right = ch;
+      }
+    }
+    function updateCharacterDisplay(activeChar) {
+      previewCharsEl.innerHTML = '';
+      ['left', 'right'].forEach(pos => {
+        const chName = charSlots[pos];
+        const img = document.createElement('img');
+        if (chName) {
+          // 获取角色对象
+          const charObj = project.characterLibrary.find(c => c.name === chName);
+          let spriteData = null;
+          const sprLabel = currentSprites[chName];
+          if (charObj && sprLabel) {
+            const sprObj = charObj.sprites.find(s => s.label === sprLabel);
+            if (sprObj && sprObj.data) spriteData = sprObj.data;
+          }
+          if (spriteData) img.src = spriteData;
+          if (activeChar && activeChar === chName) {
+            img.classList.remove('inactive');
+          } else {
+            img.classList.add('inactive');
+          }
+        } else {
+          img.src = '';
+        }
+        previewCharsEl.appendChild(img);
+      });
+    }
+    // 对话索引
+    let dialogueIndex = 0;
     function displayNextDialogue() {
-      // Clear content
       previewContent.innerHTML = '';
       if (dialogueIndex < node.dialogues.length) {
         const dlg = node.dialogues[dialogueIndex];
-        const container = document.createElement('div');
+        if (dlg.character) {
+          assignCharacter(dlg.character);
+          currentSprites[dlg.character] = dlg.sprite;
+          lastActive[dlg.character] = dialogueIndex;
+        }
+        updateCharacterDisplay(dlg.character);
         const textWrapper = document.createElement('div');
         textWrapper.className = 'dialogue-text';
         if (dlg.character) {
@@ -621,23 +794,26 @@
         const textSpan = document.createElement('span');
         textSpan.textContent = dlg.text;
         textWrapper.appendChild(textSpan);
-        container.appendChild(textWrapper);
-        previewContent.appendChild(container);
-        // Wait for click to advance
+        previewContent.appendChild(textWrapper);
+        if (dlg.audio) {
+          try {
+            const voiceAudio = new Audio(dlg.audio);
+            voiceAudio.play();
+          } catch (err) {}
+        }
         previewContent.onclick = () => {
           dialogueIndex++;
           displayNextDialogue();
         };
       } else {
-        // End of dialogue lines: show choices
+        // 显示选项，不突出任何角色
+        updateCharacterDisplay(null);
         previewContent.onclick = null;
         renderChoices();
       }
     }
-
     function renderChoices() {
       previewContent.innerHTML = '';
-      // If no choices, end preview
       if (!node.options || node.options.length === 0) {
         const endMessage = document.createElement('div');
         endMessage.textContent = '该分支结束。（点击关闭）';
@@ -660,8 +836,6 @@
       });
       previewContent.appendChild(choiceContainer);
     }
-
-    // Start
     displayNextDialogue();
   }
 
@@ -669,6 +843,11 @@
     previewOverlay.classList.add('hidden');
     previewContent.innerHTML = '';
     previewBackground.style.backgroundImage = 'none';
+    // 停止 BGM
+    if (previewBgmAudio) {
+      try { previewBgmAudio.pause(); } catch (err) {}
+      previewBgmAudio = null;
+    }
   }
 
   // ------------------ Export functionality ------------------
@@ -679,7 +858,8 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'galgame_project.json';
+    // 将文件保存到项目目录下，方便统一管理
+    a.download = 'projects/galgame_project.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -706,74 +886,151 @@
   <style>
     body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; background: #000; color: #fff; }
     #gameBackground { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; filter: blur(1px); z-index: -1; }
-    #gameContent { position: absolute; bottom: 0; left: 0; width: 100%; padding: 1rem; background: rgba(0, 0, 0, 0.6); box-sizing: border-box; }
+    /* 角色立绘区域：左右站位 */
+    #gameCharacters { position: absolute; bottom: 20%; left: 0; width: 100%; display: flex; justify-content: space-between; padding: 0 5%; pointer-events: none; }
+    #gameCharacters img { max-height: 70vh; object-fit: contain; transition: opacity 0.3s; }
+    #gameCharacters img.inactive { opacity: 0.4; filter: grayscale(50%); }
+    /* 对话框：居中偏下显示 */
+    #gameContent { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 90%; padding: 1rem; margin-bottom: 1rem; background: rgba(0, 0, 0, 0.6); border-radius: 8px; box-sizing: border-box; }
     .dialogue-text { font-size: 1.2rem; margin-bottom: 1rem; }
     .character-name { font-weight: bold; margin-right: 0.5rem; color: #ffeb3b; }
     .choice-buttons button { margin-right: 0.5rem; margin-top: 0.5rem; padding: 0.5rem 1rem; background: #f5a623; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
     .choice-buttons button:hover { background: #f57c00; }
   </style>
 </head>
-<body>
+  <body>
   <div id="gameBackground"></div>
+  <div id="gameCharacters"></div>
   <div id="gameContent"></div>
   <script>
     const project = ${JSON.stringify(projectData, null, 2)};
     let currentNodeId = project.startNodeId;
     const backgroundEl = document.getElementById('gameBackground');
     const contentEl = document.getElementById('gameContent');
+      const charsEl = document.getElementById('gameCharacters');
+    // BGM 播放器
+    let bgmAudio = null;
     function showNode(nodeId) {
       const node = project.nodes.find(n => n.id === nodeId);
       if (!node) return;
       currentNodeId = nodeId;
+      // 设置背景
       backgroundEl.style.backgroundImage = node.background ? 'url(' + node.background + ')' : 'none';
-      let dialogueIndex = 0;
-      function displayNext() {
-        contentEl.innerHTML = '';
-        if (dialogueIndex < (node.dialogues ? node.dialogues.length : 0)) {
-          const dlg = node.dialogues[dialogueIndex];
-          const textEl = document.createElement('div');
-          textEl.className = 'dialogue-text';
-          if (dlg.character) {
-            const nameSpan = document.createElement('span');
-            nameSpan.className = 'character-name';
-            nameSpan.textContent = dlg.character;
-            textEl.appendChild(nameSpan);
-          }
-          const textSpan = document.createElement('span');
-          textSpan.textContent = dlg.text;
-          textEl.appendChild(textSpan);
-          contentEl.appendChild(textEl);
-          contentEl.onclick = () => {
-            dialogueIndex++;
-            displayNext();
-          };
-        } else {
-          // Present choices
-          contentEl.onclick = null;
-          if (!node.options || node.options.length === 0) {
-            const endMsg = document.createElement('div');
-            // 中文提示分支结束
-            endMsg.textContent = '该分支结束。';
-            contentEl.appendChild(endMsg);
+      // 停止之前的 BGM
+      if (bgmAudio) {
+        try { bgmAudio.pause(); } catch (err) {}
+        bgmAudio = null;
+      }
+      // 播放新的 BGM
+      if (node.bgm) {
+        bgmAudio = new Audio(node.bgm);
+        bgmAudio.loop = true;
+        bgmAudio.play();
+      }
+        // 动态角色显示：最多两人同时在屏幕上。新角色出现时顶掉最久未说话的角色。
+        const charSlots = { left: null, right: null };
+        const lastActive = {};
+        const currentSprites = {};
+        function assignCharacter(ch) {
+          if (charSlots.left === ch || charSlots.right === ch) return;
+          if (charSlots.left === null) {
+            charSlots.left = ch;
             return;
           }
-          const choicesEl = document.createElement('div');
-          choicesEl.className = 'choice-buttons';
-          node.options.forEach(opt => {
-            const btn = document.createElement('button');
-            btn.textContent = opt.text || '...';
-            btn.onclick = (e) => {
-              e.stopPropagation();
-              showNode(opt.next);
-            };
-            choicesEl.appendChild(btn);
-          });
-          contentEl.appendChild(choicesEl);
+          if (charSlots.right === null) {
+            charSlots.right = ch;
+            return;
+          }
+          const leftLast = lastActive[charSlots.left] ?? -1;
+          const rightLast = lastActive[charSlots.right] ?? -1;
+          if (leftLast <= rightLast) {
+            delete lastActive[charSlots.left];
+            charSlots.left = ch;
+          } else {
+            delete lastActive[charSlots.right];
+            charSlots.right = ch;
+          }
         }
-      }
-      displayNext();
+        function updateCharacters(activeChar) {
+          charsEl.innerHTML = '';
+          ['left','right'].forEach(pos => {
+            const chName = charSlots[pos];
+            const img = document.createElement('img');
+            if (chName) {
+              const charObj = project.characterLibrary.find(c => c.name === chName);
+              let spriteData = null;
+              const sprLabel = currentSprites[chName];
+              if (charObj && sprLabel) {
+                const sprObj = charObj.sprites.find(s => s.label === sprLabel);
+                if (sprObj && sprObj.data) spriteData = sprObj.data;
+              }
+              if (spriteData) img.src = spriteData;
+              if (activeChar && activeChar === chName) {
+                img.classList.remove('inactive');
+              } else {
+                img.classList.add('inactive');
+              }
+            } else {
+              img.src = '';
+            }
+            charsEl.appendChild(img);
+          });
+        }
+        let dialogueIndex = 0;
+        function displayNext() {
+          contentEl.innerHTML = '';
+          if (dialogueIndex < (node.dialogues ? node.dialogues.length : 0)) {
+            const dlg = node.dialogues[dialogueIndex];
+            if (dlg.character) {
+              assignCharacter(dlg.character);
+              currentSprites[dlg.character] = dlg.sprite;
+              lastActive[dlg.character] = dialogueIndex;
+            }
+            updateCharacters(dlg.character);
+            const textEl = document.createElement('div');
+            textEl.className = 'dialogue-text';
+            if (dlg.character) {
+              const nameSpan = document.createElement('span');
+              nameSpan.className = 'character-name';
+              nameSpan.textContent = dlg.character;
+              textEl.appendChild(nameSpan);
+            }
+            const textSpan = document.createElement('span');
+            textSpan.textContent = dlg.text;
+            textEl.appendChild(textSpan);
+            contentEl.appendChild(textEl);
+            if (dlg.audio) {
+              try { new Audio(dlg.audio).play(); } catch (err) {}
+            }
+            contentEl.onclick = () => {
+              dialogueIndex++;
+              displayNext();
+            };
+          } else {
+            updateCharacters(null);
+            contentEl.onclick = null;
+            if (!node.options || node.options.length === 0) {
+              const endMsg = document.createElement('div');
+              endMsg.textContent = '该分支结束。';
+              contentEl.appendChild(endMsg);
+              return;
+            }
+            const choicesEl = document.createElement('div');
+            choicesEl.className = 'choice-buttons';
+            node.options.forEach(opt => {
+              const btn = document.createElement('button');
+              btn.textContent = opt.text || '...';
+              btn.onclick = (e) => {
+                e.stopPropagation();
+                showNode(opt.next);
+              };
+              choicesEl.appendChild(btn);
+            });
+            contentEl.appendChild(choicesEl);
+          }
+        }
+        displayNext();
     }
-    // Start the game
     showNode(currentNodeId);
   </script>
 </body>
@@ -783,7 +1040,8 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'galgame_game.html';
+    // 默认保存到项目目录下
+    a.download = 'projects/galgame_game.html';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -802,7 +1060,7 @@
     }
   });
   exportGameBtn.addEventListener('click', exportGameHtml);
-  addCharacterBtn.addEventListener('click', addCharacter);
+  // addCharacterBtn.addEventListener('click', addCharacter); // 单节点角色功能已废弃
   addDialogueBtn.addEventListener('click', addDialogue);
   addOptionBtn.addEventListener('click', addOption);
   saveNodeBtn.addEventListener('click', saveCurrentNode);
@@ -817,10 +1075,75 @@
     }
   });
 
+  /**
+   * 保存当前工程为 JSON 文件。用户可以选择保存路径，建议保存到 projects 目录中。
+   */
+  function saveProject() {
+    const name = prompt('请输入工程名称', 'my_project');
+    if (!name) return;
+    const dataStr = JSON.stringify(project, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    // 前缀 projects/ 只是建议路径，浏览器会在下载目录下创建相应文件夹
+    a.download = 'projects/' + name + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  /**
+   * 处理导入工程文件。
+   */
+  function importProjectFromFile() {
+    const file = importProjectFile.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        // 重置 project
+        project.nodes = data.nodes || [];
+        project.startNodeId = data.startNodeId || (project.nodes[0] ? project.nodes[0].id : null);
+        project.characterLibrary = data.characterLibrary || [];
+        currentNodeId = null;
+        updateNodeList();
+        if (project.startNodeId) {
+          selectNode(project.startNodeId);
+        } else {
+          editorContentEl.classList.add('hidden');
+          editorTitleEl.textContent = '请选择一个节点进行编辑';
+        }
+        alert('工程已导入成功');
+      } catch (err) {
+        alert('导入失败：文件格式不正确');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+
   // 角色库事件绑定
   manageCharactersBtn.addEventListener('click', openCharacterLibrary);
   addLibraryCharBtn.addEventListener('click', addLibraryCharacter);
   saveLibraryBtn.addEventListener('click', closeCharacterLibrary);
+
+  // 保存/导入工程事件绑定
+  if (saveProjectBtn) {
+    saveProjectBtn.addEventListener('click', saveProject);
+  }
+  if (importProjectBtn) {
+    importProjectBtn.addEventListener('click', () => {
+      if (importProjectFile) {
+        importProjectFile.click();
+      }
+    });
+  }
+  if (importProjectFile) {
+    importProjectFile.addEventListener('change', importProjectFromFile);
+  }
 
   // Initialize with an empty node for demonstration
   addNode();

@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    {
+      "id": "node_voca4d61v",
+      "title": "节点 1",
+      "background": "",
+      "bgm": "",
+      "dialogues": [],
+      "options": [],
+      "x": 50,
+      "y": 50
+    }
+  ],
+  "startNodeId": "node_voca4d61v",
+  "characterLibrary": []
+}

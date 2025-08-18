@@ -16,6 +16,10 @@
         <button id="exportGameBtn">导出游戏HTML</button>
         <button id="startPreviewBtn">从起始节点预览</button>
         <button id="manageCharactersBtn">角色库管理</button>
+        <button id="saveProjectBtn">保存工程</button>
+        <button id="importProjectBtn">导入工程</button>
+        <!-- 隐藏的文件输入用于导入工程 -->
+        <input type="file" id="importProjectFile" accept=".json" style="display: none;" />
       </div>
     </header>
     <main>
@@ -33,14 +37,13 @@
             <input type="text" id="nodeTitle" />
           </label>
           <label>
-            背景图片链接
-            <input type="text" id="backgroundUrl" placeholder="https://..." />
+            背景图片
+            <input type="file" id="backgroundFile" accept="image/*" />
           </label>
-          <div id="characterList">
-            <h3>角色</h3>
-            <!-- Character inputs will be inserted here -->
-            <button id="addCharacterBtn" type="button">添加角色</button>
-          </div>
+          <label>
+            BGM
+            <input type="file" id="bgmFile" accept="audio/*" />
+          </label>
           <div id="dialogueList">
             <h3>对话</h3>
             <!-- Dialogue inputs will be inserted here -->
@@ -63,6 +66,9 @@
   <!-- Preview overlay -->
   <div id="previewOverlay" class="hidden">
     <div id="previewBackground"></div>
+    <!-- 容纳角色立绘的区域，左右站位 -->
+    <div id="previewCharacters"></div>
+    <!-- 对话内容区域 -->
     <div id="previewContent"></div>
   </div>
 

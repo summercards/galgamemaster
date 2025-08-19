@@ -154,6 +154,20 @@ button:hover {
   background-color: #c62828;
 }
 
+/* 复制按钮样式：绿色，放在删除按钮旁边 */
+.copy-btn {
+  margin-left: 0.5rem;
+  background-color: #4caf50;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+}
+.copy-btn:hover {
+  background-color: #388e3c;
+}
+
 .hidden {
   display: none;
 }
@@ -198,9 +212,11 @@ button:hover {
   left: 50%;
   transform: translateX(-50%);
   width: 90%;
-  /* 增加 padding 和 margin 使对话框更大，更靠近视觉小说效果 */
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
+  /* 调整 padding 和 margin 使对话框更大，更靠近视觉小说效果 */
+  padding: 2rem;
+  margin-bottom: 2rem;
+  /* 设置最小高度，使对话框不再过于扁平 */
+  min-height: 20vh;
   background: rgba(0, 0, 0, 0.6);
   border-radius: 8px;
   box-sizing: border-box;
@@ -541,7 +557,8 @@ button:hover {
 
 #previewContent .dialogue-text {
   margin-bottom: 1rem;
-  font-size: 1.2rem;
+  /* 增大预览文字字号 */
+  font-size: 1.4rem;
 }
 
 #previewContent .character-name {
@@ -610,4 +627,83 @@ button:hover {
   padding: 6px 8px;
   max-width: 320px;
   pointer-events: none;
+}
+
+/* === 对话行：把顶部的 select 移到底部横排，仅改变布局 === */
+#dialogueList .dialogue-body {
+  display: flex;        /* 让子元素参与排序 */
+  flex-wrap: wrap;      /* 换行，方便最后一行横排 */
+  align-items: flex-start;
+  gap: 6px 8px;
+}
+
+/* 文本输入占满一行，排在前面（更靠上） */
+#dialogueList .dialogue-body > input[type="text"] {
+  order: 10;
+  flex: 1 1 100%;
+}
+
+/* 三个滑条各自一行（保持现在的纵向堆叠）；你想更紧凑也可改成 flex-basis */
+#dialogueList .dialogue-body > .offset-row {
+  order: 20;
+  flex: 1 1 100%;
+}
+
+/* 五个下拉移到最下面，并且横向排列（按需要会自动换行） */
+#dialogueList .dialogue-body > select {
+  order: 30;
+  flex: 0 1 auto;
+  min-width: max-content;
+}
+
+/* 语音上传与删除/复制按钮排在最后 */
+#dialogueList .dialogue-body > input[type="file"],
+#dialogueList .dialogue-body > button {
+  order: 40;
+}
+
+/* （可选）让滑条短一点、更紧凑；不需要可删掉 */
+#dialogueList .dialogue-body .offset-row input[type="range"] {
+  width: 180px;  /* 原来是 220px，可自行调 */
+}
+/* === 对话区：把‘上面那一坨（下拉+滑条）’全部移到底部，并横向紧凑排布 === */
+#dialogueList .dialogue-body {
+  display: flex;
+  flex-wrap: wrap;           /* 允许自动换行，避免挤爆 */
+  align-items: flex-start;
+  gap: 6px 10px;
+}
+
+/* 文本输入框在最上面，独占整行 */
+#dialogueList .dialogue-body > input[type="text"] {
+  order: 1;
+  flex: 1 1 100%;
+}
+
+/* 下拉、三条滑条、文件选择、按钮 —— 统统排到文本框下面，横向摆 */
+#dialogueList .dialogue-body > select,
+#dialogueList .dialogue-body > .offset-row,
+#dialogueList .dialogue-body > input[type="file"],
+#dialogueList .dialogue-body > button {
+  order: 2;                  /* 显示顺序：都在文本框之后 */
+  flex: 0 1 auto;
+}
+
+/* 每条滑条（带标签/数值）做成一个“横向小卡片”，便于并排 */
+#dialogueList .dialogue-body > .offset-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 260px;           /* 每块宽度，可按需要调小/调大 */
+}
+
+/* 滑条内部更紧凑 */
+#dialogueList .dialogue-body .offset-row label { white-space: nowrap; }
+#dialogueList .dialogue-body .offset-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 120px;          /* 再紧凑点可改 100px */
+}
+#dialogueList .dialogue-body .offset-row span {
+  width: 3ch;
+  text-align: right;
 }

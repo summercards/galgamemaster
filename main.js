@@ -1110,6 +1110,50 @@
       offsetRow.appendChild(offsetRange);
       offsetRow.appendChild(offsetVal);
       bodyEl.appendChild(offsetRow);
+
+      // 大小滑条：控制角色立绘缩放百分比（50% - 150%）
+      const scaleRow = document.createElement('div');
+      scaleRow.className = 'offset-row';
+      const scaleLabel = document.createElement('label');
+      scaleLabel.textContent = '大小';
+      const scaleRange = document.createElement('input');
+      scaleRange.type = 'range';
+      scaleRange.min = 50;
+      scaleRange.max = 150;
+      scaleRange.step = 5;
+      scaleRange.value = typeof dlg.scale === 'number' ? dlg.scale : 100;
+      const scaleVal = document.createElement('span');
+      scaleVal.textContent = scaleRange.value + '%';
+      scaleRange.addEventListener('input', () => {
+        dlg.scale = Number(scaleRange.value);
+        scaleVal.textContent = scaleRange.value + '%';
+      });
+      scaleRow.appendChild(scaleLabel);
+      scaleRow.appendChild(scaleRange);
+      scaleRow.appendChild(scaleVal);
+      bodyEl.appendChild(scaleRow);
+
+      // 垂直位移滑条：控制立绘的上下位置（-50% - 50%）
+      const offsetYRow = document.createElement('div');
+      offsetYRow.className = 'offset-row';
+      const offsetYLabel = document.createElement('label');
+      offsetYLabel.textContent = '垂直位移';
+      const offsetYRange = document.createElement('input');
+      offsetYRange.type = 'range';
+      offsetYRange.min = -50;
+      offsetYRange.max = 50;
+      offsetYRange.step = 1;
+      offsetYRange.value = typeof dlg.offsetY === 'number' ? dlg.offsetY : 0;
+      const offsetYVal = document.createElement('span');
+      offsetYVal.textContent = offsetYRange.value + '%';
+      offsetYRange.addEventListener('input', () => {
+        dlg.offsetY = Number(offsetYRange.value);
+        offsetYVal.textContent = offsetYRange.value + '%';
+      });
+      offsetYRow.appendChild(offsetYLabel);
+      offsetYRow.appendChild(offsetYRange);
+      offsetYRow.appendChild(offsetYVal);
+      bodyEl.appendChild(offsetYRow);
       // 对话文本输入
       const textInput = document.createElement('input');
       textInput.type = 'text';
@@ -1140,6 +1184,17 @@
         renderDialogueList();
       };
       bodyEl.appendChild(removeBtn);
+      // 复制按钮：复制当前对话行并插入到下一行
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'copy-btn';
+      copyBtn.textContent = '复制';
+      copyBtn.type = 'button';
+      copyBtn.onclick = () => {
+        const newDlg = JSON.parse(JSON.stringify(dlg));
+        node.dialogues.splice(index + 1, 0, newDlg);
+        renderDialogueList();
+      };
+      bodyEl.appendChild(copyBtn);
       // 更新头像显示
       function updateAvatar() {
         const selectedName = charSelect.value;
@@ -1169,7 +1224,21 @@
     const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
     if (!node) return;
     // 新建对话行时设置默认站位（左侧）、正常方向和全身大小
-    node.dialogues.push({ character: '', sprite: '', text: '', audio: '', position: 'left', mirror: false, size: 'full', offsetX: 0 });
+    // 新建对话行时设置默认站位、方向、大小，以及水平/垂直位移和缩放比例
+    node.dialogues.push({
+      character: '',
+      sprite: '',
+      text: '',
+      audio: '',
+      position: 'left',
+      mirror: false,
+      size: 'full',
+      offsetX: 0,
+      // 缩放百分比，100 表示原始大小
+      scale: 100,
+      // 垂直位移百分比，单位为 vmax
+      offsetY: 0
+    });
     renderDialogueList();
   }
 
@@ -1184,7 +1253,10 @@
       position: d.position || 'left',
       mirror: !!d.mirror,
       size: d.size || 'full',
-      offsetX: typeof d.offsetX === 'number' ? d.offsetX : 0
+      offsetX: typeof d.offsetX === 'number' ? d.offsetX : 0,
+      // 导出缩放和垂直位移：如果未设置则使用默认值
+      scale: typeof d.scale === 'number' ? d.scale : 100,
+      offsetY: typeof d.offsetY === 'number' ? d.offsetY : 0
     })) : [];
   }
 
@@ -1362,29 +1434,20 @@
           if (spriteData) img.src = spriteData;
           // 应用镜像和大小设置
           const props = currentProps[chName] || {};
-          let transformStr = '';
-          // 镜像翻转
-          if (props.mirror) transformStr += ' scaleX(-1)';
-          // 全身与半身缩放和下移
-          if (props.size === 'half') {
-            // 半身：更大并下移，使画面集中于上半身
-            transformStr += ' scale(1.7) translateY(25%)';
-          } else {
-            // 全身：适度放大并下移，露出膝盖以上
-            transformStr += ' scale(1.3) translateY(15%)';
-          }
-          // 水平位移：使用屏幕最长边的百分比
-          const offsetVal = typeof props.offsetX === 'number' ? props.offsetX : 0;
-          if (offsetVal) {
-            transformStr += ' translateX(' + offsetVal + 'vmax)';
-          }
-          transformStr = transformStr.trim();
-          if (transformStr) {
-            img.style.transform = transformStr;
-            img.style.transformOrigin = 'bottom center';
-          } else {
-            img.style.transform = 'none';
-          }
+          // 计算变换：镜像、缩放、水平位移、垂直位移
+          const transforms = [];
+          if (props.mirror) transforms.push('scaleX(-1)');
+          const baseScale = props.size === 'half' ? 1.7 : 1.3;
+          const scale = (typeof props.scale === 'number' ? props.scale : 100) / 100;
+          const totalScale = baseScale * scale;
+          transforms.push('scale(' + totalScale + ')');
+          const offsetXVal = typeof props.offsetX === 'number' ? props.offsetX : 0;
+          if (offsetXVal) transforms.push('translateX(' + offsetXVal + 'vmax)');
+          const baseY = props.size === 'half' ? 25 : 15;
+          const offsetYVal = typeof props.offsetY === 'number' ? props.offsetY : 0;
+          transforms.push('translateY(' + (baseY + offsetYVal) + '%)');
+          img.style.transform = transforms.join(' ');
+          img.style.transformOrigin = 'bottom center';
           if (activeChar && activeChar === chName) {
             img.classList.remove('inactive');
           } else {
@@ -1406,7 +1469,13 @@
           // 按对话设置的站位、镜像和大小分配角色
           assignCharacter(dlg.character, dlg.position);
           currentSprites[dlg.character] = dlg.sprite;
-          currentProps[dlg.character] = { mirror: !!dlg.mirror, size: dlg.size || 'full', offsetX: (typeof dlg.offsetX === 'number' ? dlg.offsetX : 0) };
+          currentProps[dlg.character] = {
+            mirror: !!dlg.mirror,
+            size: dlg.size || 'full',
+            offsetX: (typeof dlg.offsetX === 'number' ? dlg.offsetX : 0),
+            scale: (typeof dlg.scale === 'number' ? dlg.scale : 100),
+            offsetY: (typeof dlg.offsetY === 'number' ? dlg.offsetY : 0)
+          };
           lastActive[dlg.character] = dialogueIndex;
         }
         updateCharacterDisplay(dlg.character);
@@ -1646,9 +1715,9 @@
     #gameCharacters { position: absolute; bottom: 12%; left: 0; width: 100%; display: flex; justify-content: space-between; padding: 0 5%; pointer-events: none; }
     #gameCharacters img { max-height: 70vh; object-fit: contain; transition: opacity 0.3s; }
     #gameCharacters img.inactive { opacity: 0.4; filter: grayscale(50%); }
-    /* 对话框：居中偏下显示 */
-    #gameContent { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 90%; padding: 1rem; margin-bottom: 1rem; background: rgba(0, 0, 0, 0.6); border-radius: 8px; box-sizing: border-box; }
-    .dialogue-text { font-size: 1.2rem; margin-bottom: 1rem; }
+    /* 对话框：居中偏下显示，增大尺寸与字体 */
+    #gameContent { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 90%; padding: 2rem; margin-bottom: 2rem; min-height: 20vh; background: rgba(0, 0, 0, 0.6); border-radius: 8px; box-sizing: border-box; }
+    .dialogue-text { font-size: 1.4rem; margin-bottom: 1rem; }
     .character-name { font-weight: bold; margin-right: 0.5rem; color: #ffeb3b; }
     .choice-buttons button { margin-right: 0.5rem; margin-top: 0.5rem; padding: 0.5rem 1rem; background: #f5a623; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
     .choice-buttons button:hover { background: #f57c00; }
@@ -1794,24 +1863,27 @@
               if (sprObj && sprObj.data) spriteData = sprObj.data;
             }
             if (spriteData) img.src = spriteData;
-            // 根据角色属性设置镜像与大小
+            // 根据角色属性设置镜像、大小、水平位移以及垂直位移
             const props = currentProps[chName] || {};
-            let transformStr = '';
-            if (props.mirror) transformStr += ' scaleX(-1)';
-            if (props.size === 'half') {
-              transformStr += ' scale(1.7) translateY(25%)';
-            } else {
-              transformStr += ' scale(1.3) translateY(15%)';
+            const transforms = [];
+            // 镜像
+            if (props.mirror) transforms.push('scaleX(-1)');
+            // 基础缩放：根据半身或全身确定基数
+            const baseScale = props.size === 'half' ? 1.7 : 1.3;
+            const scale = (typeof props.scale === 'number' ? props.scale : 100) / 100;
+            const totalScale = baseScale * scale;
+            transforms.push('scale(' + totalScale + ')');
+            // 水平位移
+            const offX = (typeof props.offsetX === 'number' ? props.offsetX : 0);
+            if (offX) {
+              transforms.push('translateX(' + offX + 'vmax)');
             }
-            const offsetVal = (typeof props.offsetX === 'number' ? props.offsetX : 0);
-            if (offsetVal) {
-              transformStr += ' translateX(' + offsetVal + 'vmax)';
-            }
-            transformStr = transformStr.trim();
-            if (transformStr) {
-              img.style.transform = transformStr;
-              img.style.transformOrigin = 'bottom center';
-            }
+            // 垂直位移：基础下移 + 用户自定义
+            const baseY = props.size === 'half' ? 25 : 15;
+            const offY = (typeof props.offsetY === 'number' ? props.offsetY : 0);
+            transforms.push('translateY(' + (baseY + offY) + '%)');
+            img.style.transform = transforms.join(' ');
+            img.style.transformOrigin = 'bottom center';
             if (activeChar && activeChar === chName) {
               img.classList.remove('inactive');
             } else {
@@ -1832,7 +1904,13 @@
             // 根据对话设置的站位、镜像和大小分配角色
             assignCharacter(dlg.character, dlg.position);
             currentSprites[dlg.character] = dlg.sprite;
-            currentProps[dlg.character] = { mirror: dlg.mirror, size: dlg.size, offsetX: (typeof dlg.offsetX === 'number' ? dlg.offsetX : 0) };
+            currentProps[dlg.character] = {
+              mirror: dlg.mirror,
+              size: dlg.size,
+              offsetX: (typeof dlg.offsetX === 'number' ? dlg.offsetX : 0),
+              scale: (typeof dlg.scale === 'number' ? dlg.scale : 100),
+              offsetY: (typeof dlg.offsetY === 'number' ? dlg.offsetY : 0)
+            };
             lastActive[dlg.character] = dialogueIndex;
           }
           updateCharacters(dlg.character);

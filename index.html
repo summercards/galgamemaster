@@ -8,36 +8,16 @@
 </head>
 <body>
   <div id="app">
-    <header>
-      <!-- 返回项目管理按钮放在标题前 -->
-      <button id="backToMenu" class="back-btn" title="返回项目管理">返回</button>
-      <!-- 默认标题为“视觉小说编辑器”，加载项目时会被项目名称替换 -->
-      <h1 id="projectTitle">视觉小说编辑器</h1>
-      <!-- 顶部操作区域按类别拆分：主要操作与其他操作分开展示 -->
-      <div class="project-controls primary-controls">
-        <!-- 主要操作：预览、角色库、章节和节点 -->
-        <button id="startPreviewBtn" class="green-button">从起始节点预览</button>
-        <button id="manageCharactersBtn">角色库管理</button>
-        <button id="addChapterBtn">新增章节</button>
-        <button id="addNodeBtn">新增节点</button>
+    <header id="mainHeader">
+      <!-- 背景覆盖层：左侧 1/3 区域显示项目封面作为底图，在标题和按钮下方 -->
+      <div id="projectCover" class="header-overlay"></div>
+      <!-- 顶部标题行：返回按钮与项目名 -->
+      <div class="header-row top-row">
+        <button id="backToMenu" class="back-btn" title="返回项目管理">返回</button>
+        <!-- 默认标题为“视觉小说编辑器”，加载项目时会被项目名称替换 -->
+        <h1 id="projectTitle">视觉小说编辑器</h1>
       </div>
-      <div class="project-controls secondary-controls">
-        <!-- 其他操作：保存、导入导出、菜单和设置等 -->
-        <!-- 返回按钮已移动至标题前 -->
-        <button id="exportProjectBtn">导出项目JSON</button>
-        <button id="exportGameBtn">导出游戏HTML</button>
-        <button id="exportAllTextBtn">导出全部文本</button>
-        <button id="saveProjectBtn">保存工程</button>
-        <button id="importProjectBtn">导入工程</button>
-        <!-- 隐藏的文件输入用于导入工程 -->
-        <input type="file" id="importProjectFile" accept=".json" style="display: none;" />
-        <button id="menuSettingsBtn">菜单设置</button>
-        <!-- 新增：游戏设置按钮 -->
-        <button id="settingsBtn">游戏设置</button>
-        <button id="openProjectDirBtn">查看工程目录</button>
-      </div>
-      <!-- 章节列表 -->
-      <div id="chapterList" class="chapter-list"></div>
+      <!-- 操作栏已移动到底部 -->
     </header>
     <main>
       <!-- 流程图区域 -->
@@ -98,22 +78,22 @@
 
         <!-- 菜单编辑区域 -->
         <div id="menuEditor" class="hidden">
-          <h3>菜单设置</h3>
+        <h3>编辑首页</h3>
           <label>
-            菜单标题
+          首页标题
             <input type="text" id="menuTitle" />
           </label>
           <label>
-            菜单描述
+          首页描述
             <textarea id="menuDesc" rows="3"></textarea>
           </label>
           <label>
-            菜单背景/视频
+          首页背景/视频
             <!-- 接受图片或视频作为菜单背景 -->
             <input type="file" id="menuBg" accept="image/*,video/*" />
           </label>
           <label>
-            菜单 BGM
+          首页 BGM
             <input type="file" id="menuBgm" accept="audio/*" />
           </label>
           <div class="editor-actions">
@@ -123,6 +103,29 @@
         </div>
       </section>
     </main>
+    <!-- 底部操作栏：包含预览、角色库、章节管理等按钮，以及章节列表 -->
+    <div id="controlBar" class="control-bar">
+      <div class="project-controls primary-controls">
+        <button id="startPreviewBtn" class="green-button">从起始节点预览</button>
+        <button id="manageCharactersBtn">角色库管理</button>
+        <button id="addChapterBtn">新增章节</button>
+        <button id="addNodeBtn">新增节点</button>
+      </div>
+      <div class="project-controls secondary-controls">
+        <button id="exportProjectBtn">导出项目JSON</button>
+        <button id="exportGameBtn">导出游戏HTML</button>
+        <button id="exportAllTextBtn">导出全部文本</button>
+        <button id="saveProjectBtn">保存工程</button>
+        <button id="importProjectBtn">导入工程</button>
+        <!-- 隐藏的文件输入用于导入工程 -->
+        <input type="file" id="importProjectFile" accept=".json" style="display: none;" />
+        <button id="menuSettingsBtn">编辑首页</button>
+        <button id="settingsBtn">游戏设置</button>
+        <button id="openProjectDirBtn">查看工程目录</button>
+      </div>
+      <!-- 章节列表 -->
+      <div id="chapterList" class="chapter-list"></div>
+    </div>
   </div>
   <!-- Preview overlay -->
   <div id="previewOverlay" class="hidden">
@@ -166,23 +169,23 @@
   <div id="menuEditorModal" class="hidden">
     <div class="modal-backdrop"></div>
     <div class="modal-content menu-editor-modal">
-      <h2>菜单设置</h2>
+          <h2>编辑首页</h2>
       <div class="menu-editor-content">
         <label>
-          菜单标题
+          首页标题
           <input type="text" id="menuModalTitle" />
         </label>
         <label>
-          菜单描述
+          首页描述
           <textarea id="menuModalDesc" rows="3"></textarea>
         </label>
         <label>
-          菜单背景/视频
+          首页背景/视频
           <!-- 接受图片或视频作为菜单背景 -->
           <input type="file" id="menuModalBg" accept="image/*,video/*" />
         </label>
         <label>
-          菜单 BGM
+          首页 BGM
           <input type="file" id="menuModalBgm" accept="audio/*" />
         </label>
       </div>

@@ -160,6 +160,8 @@
               project.folders = Object.assign({}, project.folders, data.folders);
             }
             loadedFromStorage = true;
+            // 根据菜单背景更新封面显示
+            updateProjectCover();
           } catch (err) {
             console.error('解析本地项目失败', err);
           }
@@ -283,6 +285,20 @@
   // 用于记录预览时绑定的缩放事件的清理函数
   let previewScaleCleanup = null;
 
+  /**
+   * 根据项目菜单背景更新项目封面显示区。仅当背景是图片时显示。
+   */
+  function updateProjectCover() {
+    const coverEl = document.getElementById('projectCover');
+    if (!coverEl) return;
+    const bg = project.menu && project.menu.background;
+    if (bg && typeof bg === 'string' && bg.startsWith('data:image')) {
+      coverEl.style.backgroundImage = `url(${bg})`;
+    } else {
+      coverEl.style.backgroundImage = '';
+    }
+  }
+
   let currentChapterId = null;
   let currentNodeId = null;
 
@@ -335,7 +351,8 @@
       if (file) {
         const reader = new FileReader();
         reader.onload = (ev) => {
-          project.menu.background = ev.target.result;
+        project.menu.background = ev.target.result;
+        updateProjectCover();
         };
         reader.readAsDataURL(file);
       }
@@ -362,7 +379,8 @@
       if (file) {
         const reader = new FileReader();
         reader.onload = (ev) => {
-          project.menu.background = ev.target.result;
+        project.menu.background = ev.target.result;
+        updateProjectCover();
         };
         reader.readAsDataURL(file);
       }
@@ -1870,7 +1888,9 @@
     if (menuModalDesc) project.menu.description = menuModalDesc.value.trim();
     // 保存背景
     // 文件输入通过事件监听读取，这里仅在用户选择文件后处理
-    alert('菜单已保存。');
+    // 更新项目封面显示
+    updateProjectCover();
+    alert('首页已保存。');
     closeMenuEditorModal();
   }
 
@@ -1901,7 +1921,9 @@
   function saveMenu() {
     project.menu.title = menuTitleInput.value.trim();
     project.menu.description = menuDescInput.value.trim();
-    alert('菜单已保存。');
+    // 更新项目封面显示
+    updateProjectCover();
+    alert('首页已保存。');
   }
 
   /**
@@ -2734,6 +2756,8 @@
         if (data.directory) project.directory = data.directory;
         if (data.folders) project.folders = Object.assign({}, project.folders, data.folders);
         loadedFromStorage = true;
+        // 更新项目封面
+        updateProjectCover();
         // 更新界面：渲染章节列表并选中起始章节
         renderChapterList();
         if (project.startChapterId) {

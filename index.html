@@ -3,26 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Galgame 剧情编辑器</title>
+  <title>视觉小说编辑器</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div id="app">
     <header>
-      <h1>Galgame 剧情编辑器</h1>
-      <div class="project-controls">
+      <!-- 返回项目管理按钮放在标题前 -->
+      <button id="backToMenu" class="back-btn" title="返回项目管理">返回</button>
+      <!-- 默认标题为“视觉小说编辑器”，加载项目时会被项目名称替换 -->
+      <h1 id="projectTitle">视觉小说编辑器</h1>
+      <!-- 顶部操作区域按类别拆分：主要操作与其他操作分开展示 -->
+      <div class="project-controls primary-controls">
+        <!-- 主要操作：预览、角色库、章节和节点 -->
+        <button id="startPreviewBtn" class="green-button">从起始节点预览</button>
+        <button id="manageCharactersBtn">角色库管理</button>
+        <button id="addChapterBtn">新增章节</button>
         <button id="addNodeBtn">新增节点</button>
+      </div>
+      <div class="project-controls secondary-controls">
+        <!-- 其他操作：保存、导入导出、菜单和设置等 -->
+        <!-- 返回按钮已移动至标题前 -->
         <button id="exportProjectBtn">导出项目JSON</button>
         <button id="exportGameBtn">导出游戏HTML</button>
-        <button id="startPreviewBtn">从起始节点预览</button>
-        <button id="manageCharactersBtn">角色库管理</button>
+        <button id="exportAllTextBtn">导出全部文本</button>
         <button id="saveProjectBtn">保存工程</button>
         <button id="importProjectBtn">导入工程</button>
         <!-- 隐藏的文件输入用于导入工程 -->
         <input type="file" id="importProjectFile" accept=".json" style="display: none;" />
         <button id="menuSettingsBtn">菜单设置</button>
-        <button id="exportAllTextBtn">导出全部文本</button>
-        <button id="addChapterBtn">新增章节</button>
+        <!-- 新增：游戏设置按钮 -->
+        <button id="settingsBtn">游戏设置</button>
+        <button id="openProjectDirBtn">查看工程目录</button>
       </div>
       <!-- 章节列表 -->
       <div id="chapterList" class="chapter-list"></div>
@@ -42,8 +54,9 @@
             <input type="text" id="nodeTitle" />
           </label>
           <label>
-            背景图片
-            <input type="file" id="backgroundFile" accept="image/*" />
+            背景图片/视频
+            <!-- 接受图片或视频作为背景 -->
+            <input type="file" id="backgroundFile" accept="image/*,video/*" />
           </label>
           <label>
             BGM
@@ -95,8 +108,9 @@
             <textarea id="menuDesc" rows="3"></textarea>
           </label>
           <label>
-            菜单背景
-            <input type="file" id="menuBg" accept="image/*" />
+            菜单背景/视频
+            <!-- 接受图片或视频作为菜单背景 -->
+            <input type="file" id="menuBg" accept="image/*,video/*" />
           </label>
           <label>
             菜单 BGM
@@ -112,11 +126,19 @@
   </div>
   <!-- Preview overlay -->
   <div id="previewOverlay" class="hidden">
-    <div id="previewBackground"></div>
-    <!-- 容纳角色立绘的区域，左右站位 -->
-    <div id="previewCharacters"></div>
-    <!-- 对话内容区域 -->
-    <div id="previewContent"></div>
+    <!-- 固定分辨率容器，用于按照项目设定大小渲染预览并缩放适配窗口 -->
+    <div id="previewContainer">
+      <!-- 当背景为视频时使用的预览视频元素 -->
+      <video id="previewVideo" class="hidden" muted loop playsinline></video>
+      <!-- 背景图片容器，当背景为图片时显示 -->
+      <div id="previewBackground"></div>
+      <!-- 角色立绘区域 -->
+      <div id="previewCharacters"></div>
+      <!-- 对话内容区域 -->
+      <div id="previewContent"></div>
+      <!-- 返回编辑器按钮 -->
+      <button id="exitPreviewBtn" class="exit-button">返回编辑器</button>
+    </div>
   </div>
 
   <!-- Character Library Modal -->
@@ -155,8 +177,9 @@
           <textarea id="menuModalDesc" rows="3"></textarea>
         </label>
         <label>
-          菜单背景
-          <input type="file" id="menuModalBg" accept="image/*" />
+          菜单背景/视频
+          <!-- 接受图片或视频作为菜单背景 -->
+          <input type="file" id="menuModalBg" accept="image/*,video/*" />
         </label>
         <label>
           菜单 BGM
@@ -166,6 +189,27 @@
       <div class="modal-actions">
         <button id="saveMenuModalBtn" type="button">保存</button>
         <button id="previewMenuModalBtn" type="button">预览</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 游戏设置模态框 -->
+  <div id="settingsModal" class="hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content settings-modal">
+      <h2>游戏设置</h2>
+      <div class="settings-content">
+        <label>
+          分辨率宽度
+          <input type="number" id="resolutionWidth" min="640" step="1" />
+        </label>
+        <label>
+          分辨率高度
+          <input type="number" id="resolutionHeight" min="480" step="1" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="saveSettingsBtn" type="button">保存并关闭</button>
       </div>
     </div>
   </div>

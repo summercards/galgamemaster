@@ -17,7 +17,158 @@
       background: '',
       bgm: '',
     },
+    // 游戏分辨率设置，默认值为 1280x720
+    resolution: {
+      width: 1280,
+      height: 720,
+    },
+    // 项目存储目录名，用于导出工程时创建文件夹
+    directory: '',
+    // 子目录分类，用于存放不同类型的媒体
+    folders: {
+      images: 'images',
+      videos: 'videos',
+      bgm: 'bgm',
+      scripts: 'scripts',
+      others: 'others'
+    }
   };
+
+
+  // 当前工程名称，从 URL 查询参数中解析并用于加载/保存本地项目
+  let currentProjectName = null;
+  // 标记是否从本地存储加载了项目，影响初始化逻辑
+  let loadedFromStorage = false;
+
+  /**
+   * ==== IndexedDB 支持 ====
+   *
+   * 为了解决 localStorage 存储大小限制导致的大工程保存失败问题，引入
+   * IndexedDB 数据库。数据库名称为 `galgameDB`，其中包含一个对象
+   * 仓库 `projects`，使用项目名称作为主键。保存工程时会将完整的
+   * 工程数据写入 IndexedDB，读取工程时优先从 IndexedDB 获取。
+   * 如果 IndexedDB 不可用或读取失败，则退回到 localStorage。
+   */
+  let db = null;
+  function initDatabase() {
+    return new Promise((resolve, reject) => {
+      if (db) return resolve(db);
+      const request = indexedDB.open('galgameDB', 1);
+      request.onupgradeneeded = (event) => {
+        const database = event.target.result;
+        if (!database.objectStoreNames.contains('projects')) {
+          database.createObjectStore('projects', { keyPath: 'name' });
+        }
+      };
+      request.onsuccess = () => {
+        db = request.result;
+        resolve(db);
+      };
+      request.onerror = (e) => {
+        console.error('IndexedDB 打开失败', e);
+        reject(e);
+      };
+    });
+  }
+
+  function saveProjectToDB(name, data) {
+    return initDatabase().then(() => {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('projects', 'readwrite');
+        const store = tx.objectStore('projects');
+        store.put({ name, data });
+        tx.oncomplete = () => resolve();
+        tx.onerror = (e) => {
+          console.error('IndexedDB 保存失败', e);
+          reject(e);
+        };
+      });
+    });
+  }
+
+  function loadProjectFromDB(name) {
+    return initDatabase().then(() => {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('projects', 'readonly');
+        const store = tx.objectStore('projects');
+        const req = store.get(name);
+        req.onsuccess = (event) => {
+          const result = event.target.result;
+          if (result) resolve(result.data);
+          else resolve(null);
+        };
+        req.onerror = (e) => {
+          console.error('IndexedDB 读取失败', e);
+          reject(e);
+        };
+      });
+    });
+  }
+
+  function deleteProjectFromDB(name) {
+    return initDatabase().then(() => {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('projects', 'readwrite');
+        const store = tx.objectStore('projects');
+        const req = store.delete(name);
+        req.onsuccess = () => resolve();
+        req.onerror = (e) => {
+          console.error('IndexedDB 删除失败', e);
+          reject(e);
+        };
+      });
+    });
+  }
+
+  // 解析 URL 参数以确定要加载的项目
+  (() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const nameParam = params.get('project');
+      if (nameParam) {
+        currentProjectName = decodeURIComponent(nameParam);
+        // 更新标题为工程名
+        const titleEl = document.getElementById('projectTitle');
+        if (titleEl && currentProjectName) {
+          titleEl.textContent = currentProjectName;
+        }
+        // 更新浏览器标签标题
+        try {
+          document.title = currentProjectName + ' - 视觉小说编辑器';
+        } catch (e) {
+          // ignore
+        }
+        const savedStr = localStorage.getItem('project_' + currentProjectName);
+        if (savedStr) {
+          try {
+            const data = JSON.parse(savedStr);
+            // 将存储的数据复制到当前项目
+            project.chapters = Array.isArray(data.chapters) ? data.chapters : [];
+            project.startChapterId = data.startChapterId || (project.chapters[0] ? project.chapters[0].id : null);
+            project.characterLibrary = Array.isArray(data.characterLibrary) ? data.characterLibrary : [];
+            project.menu = data.menu || { title: '', description: '', background: '', bgm: '' };
+            if (data.resolution && typeof data.resolution.width === 'number' && typeof data.resolution.height === 'number') {
+              project.resolution = { width: data.resolution.width, height: data.resolution.height };
+            } else {
+              project.resolution = { width: 1280, height: 720 };
+            }
+            // 加载目录和分类信息（如果存在）
+            if (data.directory) {
+              project.directory = data.directory;
+            }
+            if (data.folders) {
+              project.folders = Object.assign({}, project.folders, data.folders);
+            }
+            loadedFromStorage = true;
+          } catch (err) {
+            console.error('解析本地项目失败', err);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('解析 URL 参数失败:', err);
+    }
+  })();
 
   //
 
@@ -69,6 +220,8 @@
   const saveProjectBtn = document.getElementById('saveProjectBtn');
   const importProjectBtn = document.getElementById('importProjectBtn');
   const importProjectFile = document.getElementById('importProjectFile');
+  // 查看当前工程目录按钮
+  const openProjectDirBtn = document.getElementById('openProjectDirBtn');
 
   // 章节相关元素
   const addChapterBtn = document.getElementById('addChapterBtn');
@@ -108,9 +261,27 @@
   // 导出全部文本按钮
   const exportAllTextBtn = document.getElementById('exportAllTextBtn');
 
+  // 游戏设置相关元素
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsModal = document.getElementById('settingsModal');
+  const resolutionWidthInput = document.getElementById('resolutionWidth');
+  const resolutionHeightInput = document.getElementById('resolutionHeight');
+  const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+
+  // 返回项目管理按钮
+  const backToMenuEl = document.getElementById('backToMenu');
+
   const previewOverlay = document.getElementById('previewOverlay');
   const previewBackground = document.getElementById('previewBackground');
   const previewContent = document.getElementById('previewContent');
+
+  // 新增：预览容器与视频元素以及退出按钮
+  const previewContainer = document.getElementById('previewContainer');
+  const previewVideo = document.getElementById('previewVideo');
+  const exitPreviewBtn = document.getElementById('exitPreviewBtn');
+
+  // 用于记录预览时绑定的缩放事件的清理函数
+  let previewScaleCleanup = null;
 
   let currentChapterId = null;
   let currentNodeId = null;
@@ -1183,7 +1354,6 @@
         node.dialogues.splice(index, 1);
         renderDialogueList();
       };
-      bodyEl.appendChild(removeBtn);
       // 复制按钮：复制当前对话行并插入到下一行
       const copyBtn = document.createElement('button');
       copyBtn.className = 'copy-btn';
@@ -1194,7 +1364,31 @@
         node.dialogues.splice(index + 1, 0, newDlg);
         renderDialogueList();
       };
+      // 向上插入按钮：在当前对话行上方插入一个新的空白对话行
+      const insertAboveBtn = document.createElement('button');
+      insertAboveBtn.className = 'insert-above-btn';
+      insertAboveBtn.textContent = '向上插入';
+      insertAboveBtn.type = 'button';
+      insertAboveBtn.onclick = () => {
+        const newDialogue = {
+          character: '',
+          sprite: '',
+          text: '',
+          audio: '',
+          position: 'left',
+          mirror: false,
+          size: 'full',
+          offsetX: 0,
+          scale: 100,
+          offsetY: 0
+        };
+        node.dialogues.splice(index, 0, newDialogue);
+        renderDialogueList();
+      };
+      // 按钮顺序调整：先复制、再向上插入、最后删除
       bodyEl.appendChild(copyBtn);
+      bodyEl.appendChild(insertAboveBtn);
+      bodyEl.appendChild(removeBtn);
       // 更新头像显示
       function updateAvatar() {
         const selectedName = charSelect.value;
@@ -1345,6 +1539,64 @@
     return node ? node.options.map(opt => ({ text: opt.text, next: opt.next })) : [];
   }
 
+  /**
+   * 设置预览容器的尺寸并根据当前窗口大小缩放。
+   * 调用该函数时会根据项目的分辨率设置容器大小，并添加 resize 事件监听。
+   * 返回一个清理函数，用于在预览结束时移除 resize 监听。
+   */
+  function setupPreviewContainer() {
+    // 预览容器的大小以项目分辨率为基准，并通过缩放保持比例居中显示
+    if (!previewContainer) return () => {};
+    const res = project.resolution || { width: 1280, height: 720 };
+    const baseW = typeof res.width === 'number' && res.width > 0 ? res.width : 1280;
+    const baseH = typeof res.height === 'number' && res.height > 0 ? res.height : 720;
+    // 设置基础宽高
+    previewContainer.style.width = baseW + 'px';
+    previewContainer.style.height = baseH + 'px';
+    // 使用 transform 缩放而不是修改宽高，以确保 flex 布局能够正确居中容器
+    previewContainer.style.transformOrigin = 'center center';
+    // 调整缩放
+    function adjust() {
+      // 预留 5% 的边距，使容器不会紧贴浏览器边缘
+      const availableW = window.innerWidth * 0.9;
+      const availableH = window.innerHeight * 0.9;
+      const scale = Math.min(availableW / baseW, availableH / baseH);
+      previewContainer.style.transform = `scale(${scale})`;
+    }
+    // 初始调整
+    adjust();
+    window.addEventListener('resize', adjust);
+    // 返回清理函数
+    return () => {
+      window.removeEventListener('resize', adjust);
+      // 清除 transform，恢复原样
+      previewContainer.style.transform = '';
+    };
+  }
+
+  /**
+   * 自动保存工程到本地存储。不会弹出提示。
+   */
+  function autoSaveProject() {
+    if (!currentProjectName) return;
+    try {
+      // 更新项目名称列表
+      const namesStr = localStorage.getItem('project_names');
+      let names = [];
+      if (namesStr) {
+        try { names = JSON.parse(namesStr); } catch (err) { names = []; }
+      }
+      if (!Array.isArray(names)) names = [];
+      if (!names.includes(currentProjectName)) {
+        names.push(currentProjectName);
+        localStorage.setItem('project_names', JSON.stringify(names));
+      }
+      localStorage.setItem('project_' + currentProjectName, JSON.stringify(project));
+    } catch (err) {
+      console.error('自动保存失败：', err);
+    }
+  }
+
   // ------------------ Preview functionality ------------------
 
   function showPreview(nodeId) {
@@ -1353,9 +1605,37 @@
       alert('未找到节点。');
       return;
     }
-    // Setup preview overlay
+    // Setup preview overlay and container
     previewOverlay.classList.remove('hidden');
-    previewBackground.style.backgroundImage = node.background ? `url('${node.background}')` : 'none';
+    // 设置预览容器大小并缩放
+    if (previewScaleCleanup) {
+      try { previewScaleCleanup(); } catch (err) {}
+    }
+    previewScaleCleanup = setupPreviewContainer();
+    // 处理背景图像或视频
+    if (node.background && typeof node.background === 'string' && node.background.startsWith('data:video')) {
+      // 视频背景
+      if (previewVideo) {
+        previewVideo.src = node.background;
+        previewVideo.classList.remove('hidden');
+        try { previewVideo.currentTime = 0; previewVideo.play(); } catch (err) {}
+      }
+      if (previewBackground) {
+        previewBackground.style.display = 'none';
+        previewBackground.style.backgroundImage = 'none';
+      }
+    } else {
+      // 图片背景
+      if (previewVideo) {
+        try { previewVideo.pause(); } catch (err) {}
+        previewVideo.src = '';
+        previewVideo.classList.add('hidden');
+      }
+      if (previewBackground) {
+        previewBackground.style.display = '';
+        previewBackground.style.backgroundImage = node.background ? `url('${node.background}')` : 'none';
+      }
+    }
     // 停止之前的 BGM
     if (previewBgmAudio) {
       try { previewBgmAudio.pause(); } catch (err) {}
@@ -1365,7 +1645,7 @@
     if (node.bgm) {
       previewBgmAudio = new Audio(node.bgm);
       previewBgmAudio.loop = true;
-      previewBgmAudio.play();
+      try { previewBgmAudio.play(); } catch (err) {}
     }
 
     // 动态角色显示：最多两人同时在屏幕上。新角色出现时顶掉最久未说话的角色。
@@ -1538,11 +1818,25 @@
   function hidePreview() {
     previewOverlay.classList.add('hidden');
     previewContent.innerHTML = '';
-    previewBackground.style.backgroundImage = 'none';
+    // 重置背景与视频
+    if (previewBackground) {
+      previewBackground.style.backgroundImage = 'none';
+      previewBackground.style.display = '';
+    }
+    if (previewVideo) {
+      try { previewVideo.pause(); } catch (err) {}
+      previewVideo.src = '';
+      previewVideo.classList.add('hidden');
+    }
     // 停止 BGM
     if (previewBgmAudio) {
       try { previewBgmAudio.pause(); } catch (err) {}
       previewBgmAudio = null;
+    }
+    // 移除缩放监听
+    if (previewScaleCleanup) {
+      try { previewScaleCleanup(); } catch (err) {}
+      previewScaleCleanup = null;
     }
   }
 
@@ -1620,28 +1914,56 @@
       return;
     }
     previewOverlay.classList.remove('hidden');
+    // 设置预览容器大小并缩放
+    if (previewScaleCleanup) {
+      try { previewScaleCleanup(); } catch (err) {}
+    }
+    previewScaleCleanup = setupPreviewContainer();
     // 停止之前 BGM
     if (previewBgmAudio) {
       try { previewBgmAudio.pause(); } catch (err) {}
       previewBgmAudio = null;
     }
-    // 设置背景
-    if (project.menu.background) {
-      previewBackground.style.backgroundImage = `url('${project.menu.background}')`;
+    // 设置背景或视频
+    if (project.menu.background && typeof project.menu.background === 'string' && project.menu.background.startsWith('data:video')) {
+      // 视频背景
+      if (previewVideo) {
+        previewVideo.src = project.menu.background;
+        previewVideo.classList.remove('hidden');
+        try { previewVideo.currentTime = 0; previewVideo.play(); } catch (err) {}
+      }
+      if (previewBackground) {
+        previewBackground.style.display = 'none';
+        previewBackground.style.backgroundImage = 'none';
+      }
     } else {
-      previewBackground.style.backgroundImage = 'none';
+      // 图片背景
+      if (previewVideo) {
+        try { previewVideo.pause(); } catch (err) {}
+        previewVideo.src = '';
+        previewVideo.classList.add('hidden');
+      }
+      if (previewBackground) {
+        previewBackground.style.display = '';
+        if (project.menu.background) {
+          previewBackground.style.backgroundImage = `url('${project.menu.background}')`;
+        } else {
+          previewBackground.style.backgroundImage = 'none';
+        }
+      }
     }
     // 播放菜单 BGM
     if (project.menu.bgm) {
       previewBgmAudio = new Audio(project.menu.bgm);
       previewBgmAudio.loop = true;
-      previewBgmAudio.play();
+      try { previewBgmAudio.play(); } catch (err) {}
     }
     // 显示菜单文本和按钮
     previewContent.innerHTML = '';
     const menuWrapper = document.createElement('div');
     menuWrapper.style.textAlign = 'center';
-    menuWrapper.style.marginTop = '30vh';
+    // 取消过大的顶部外边距，使菜单内容垂直居中在预览容器中
+    menuWrapper.style.marginTop = '0';
     if (project.menu.title) {
       const titleEl = document.createElement('h2');
       titleEl.textContent = project.menu.title;
@@ -1673,6 +1995,48 @@
     previewContent.appendChild(menuWrapper);
   }
 
+  // ------------------ Settings (Resolution) handling ------------------
+  /**
+   * 打开游戏设置模态框，并填充当前分辨率。
+   */
+  function openSettingsModal() {
+    if (resolutionWidthInput) {
+      resolutionWidthInput.value = project.resolution && typeof project.resolution.width === 'number' ? project.resolution.width : '';
+    }
+    if (resolutionHeightInput) {
+      resolutionHeightInput.value = project.resolution && typeof project.resolution.height === 'number' ? project.resolution.height : '';
+    }
+    if (settingsModal) settingsModal.classList.remove('hidden');
+  }
+
+  /**
+   * 关闭游戏设置模态框。
+   */
+  function closeSettingsModal() {
+    if (settingsModal) settingsModal.classList.add('hidden');
+  }
+
+  /**
+   * 保存游戏分辨率设置，并更新项目数据。
+   */
+  function saveSettings() {
+    if (!resolutionWidthInput || !resolutionHeightInput) {
+      closeSettingsModal();
+      return;
+    }
+    const w = parseInt(resolutionWidthInput.value, 10);
+    const h = parseInt(resolutionHeightInput.value, 10);
+    if (!project.resolution) project.resolution = { width: 1280, height: 720 };
+    if (isFinite(w) && w > 0) {
+      project.resolution.width = w;
+    }
+    if (isFinite(h) && h > 0) {
+      project.resolution.height = h;
+    }
+    alert('游戏分辨率已更新。');
+    closeSettingsModal();
+  }
+
   // ------------------ Export functionality ------------------
 
   function exportProject() {
@@ -1682,7 +2046,8 @@
     const a = document.createElement('a');
     a.href = url;
     // 将文件保存到项目目录下，方便统一管理
-    a.download = 'projects/galgame_project.json';
+    const fileName = currentProjectName ? currentProjectName : 'galgame_project';
+    a.download = 'projects/' + fileName + '.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1710,7 +2075,11 @@
   <title>Galgame 游戏</title>
   <style>
     body, html { margin: 0; padding: 0; height: 100%; font-family: sans-serif; background: #000; color: #fff; }
+    /* 游戏容器，控制固定分辨率并居中显示 */
+    #gameContainer { position: relative; margin: 0 auto; overflow: hidden; }
     #gameBackground { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; filter: blur(1px); z-index: -1; }
+    /* 视频元素样式：覆盖整个游戏区域，位于背景图片之下 */
+    #gameVideo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; display: none; }
     /* 角色立绘区域：左右站位 */
     #gameCharacters { position: absolute; bottom: 12%; left: 0; width: 100%; display: flex; justify-content: space-between; padding: 0 5%; pointer-events: none; }
     #gameCharacters img { max-height: 70vh; object-fit: contain; transition: opacity 0.3s; }
@@ -1724,17 +2093,36 @@
   </style>
 </head>
   <body>
-  <div id="gameBackground"></div>
-  <div id="gameCharacters"></div>
-  <div id="gameContent"></div>
+  <div id="gameContainer">
+    <div id="gameBackground"></div>
+    <!-- 当背景为视频时使用的元素 -->
+    <video id="gameVideo" muted loop playsinline></video>
+    <div id="gameCharacters"></div>
+    <div id="gameContent"></div>
+  </div>
   <script>
     const project = ${JSON.stringify(projectData, null, 2)};
     let currentChapterId = project.startChapterId;
     let currentNodeId = null;
     const backgroundEl = document.getElementById('gameBackground');
+    const videoEl = document.getElementById('gameVideo');
     const contentEl = document.getElementById('gameContent');
     const charsEl = document.getElementById('gameCharacters');
     let bgmAudio = null;
+    // 设置游戏容器尺寸并根据窗口大小缩放以适配屏幕
+    const containerEl = document.getElementById('gameContainer');
+    const resolution = project.resolution || { width: 1280, height: 720 };
+    if (containerEl) {
+      containerEl.style.width = resolution.width + 'px';
+      containerEl.style.height = resolution.height + 'px';
+      function adjustScale() {
+        const scale = Math.min(window.innerWidth / resolution.width, window.innerHeight / resolution.height);
+        containerEl.style.transform = 'scale(' + scale + ')';
+        containerEl.style.transformOrigin = 'top left';
+      }
+      window.addEventListener('resize', adjustScale);
+      adjustScale();
+    }
 
     /**
      * 根据 nodeId 在所有章节中查找节点。
@@ -1754,8 +2142,25 @@
       if (!chapter) return;
       currentChapterId = chapterId;
       currentNodeId = null;
-      // 设置背景为章节开头背景
-      backgroundEl.style.backgroundImage = chapter.intro && chapter.intro.background ? 'url(' + chapter.intro.background + ')' : 'none';
+      // 设置背景为章节开头背景或视频
+      const introBg = chapter.intro && chapter.intro.background;
+      if (introBg && introBg.startsWith('data:video')) {
+        // 视频背景
+        if (videoEl) {
+          videoEl.src = introBg;
+          videoEl.style.display = '';
+          try { videoEl.currentTime = 0; videoEl.play(); } catch (err) {}
+        }
+        backgroundEl.style.backgroundImage = 'none';
+      } else {
+        // 图片背景
+        if (videoEl) {
+          try { videoEl.pause(); } catch (err) {}
+          videoEl.src = '';
+          videoEl.style.display = 'none';
+        }
+        backgroundEl.style.backgroundImage = introBg ? 'url(' + introBg + ')' : 'none';
+      }
       // 停止之前的 BGM
       if (bgmAudio) {
         try { bgmAudio.pause(); } catch (err) {}
@@ -1801,8 +2206,22 @@
       const node = findNodeById(nodeId);
       if (!node) return;
       currentNodeId = nodeId;
-      // 更新背景
-      backgroundEl.style.backgroundImage = node.background ? 'url(' + node.background + ')' : 'none';
+      // 更新背景（图片或视频）
+      if (node.background && node.background.startsWith('data:video')) {
+        if (videoEl) {
+          videoEl.src = node.background;
+          videoEl.style.display = '';
+          try { videoEl.currentTime = 0; videoEl.play(); } catch (err) {}
+        }
+        backgroundEl.style.backgroundImage = 'none';
+      } else {
+        if (videoEl) {
+          try { videoEl.pause(); } catch (err) {}
+          videoEl.src = '';
+          videoEl.style.display = 'none';
+        }
+        backgroundEl.style.backgroundImage = node.background ? 'url(' + node.background + ')' : 'none';
+      }
       // 停止之前的 BGM
       if (bgmAudio) {
         try { bgmAudio.pause(); } catch (err) {}
@@ -2060,6 +2479,13 @@
   if (exportAllTextBtn) {
     exportAllTextBtn.addEventListener('click', exportAllText);
   }
+
+  // 退出预览按钮：返回编辑器
+  if (exitPreviewBtn) {
+    exitPreviewBtn.addEventListener('click', () => {
+      hidePreview();
+    });
+  }
   // addCharacterBtn.addEventListener('click', addCharacter); // 单节点角色功能已废弃
   addDialogueBtn.addEventListener('click', addDialogue);
   addOptionBtn.addEventListener('click', addOption);
@@ -2075,23 +2501,89 @@
     }
   });
 
+  // 游戏设置按钮事件绑定
+  if (settingsBtn) {
+    settingsBtn.addEventListener('click', openSettingsModal);
+  }
+  if (saveSettingsBtn) {
+    saveSettingsBtn.addEventListener('click', saveSettings);
+  }
+  // 点击模态框遮罩关闭设置面板
+  if (settingsModal) {
+    const backdrop = settingsModal.querySelector('.modal-backdrop');
+    if (backdrop) {
+      backdrop.addEventListener('click', closeSettingsModal);
+    }
+  }
+
   /**
    * 保存当前工程为 JSON 文件。用户可以选择保存路径，建议保存到 projects 目录中。
    */
   function saveProject() {
-    const name = prompt('请输入工程名称', 'my_project');
-    if (!name) return;
-    const dataStr = JSON.stringify(project, null, 2);
-    const blob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    // 前缀 projects/ 只是建议路径，浏览器会在下载目录下创建相应文件夹
-    a.download = 'projects/' + name + '.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // 如果已有工程名称，则保存到本地存储
+    if (currentProjectName) {
+      // 已有项目名称，更新名称列表并保存工程
+      try {
+        // 更新项目列表（仍存于 localStorage，因其较小）
+        const namesStr = localStorage.getItem('project_names');
+        let names;
+        if (namesStr) {
+          try { names = JSON.parse(namesStr); } catch (err) { names = []; }
+        } else {
+          names = [];
+        }
+        if (!Array.isArray(names)) names = [];
+        if (!names.includes(currentProjectName)) {
+          names.push(currentProjectName);
+          localStorage.setItem('project_names', JSON.stringify(names));
+        }
+        // 将工程数据保存到 IndexedDB
+        saveProjectToDB(currentProjectName, project).then(() => {
+          alert('工程已保存。');
+        }).catch((err) => {
+          console.error('保存工程到 IndexedDB 失败：', err);
+          // 回退到 localStorage 尝试保存
+          try {
+            localStorage.setItem('project_' + currentProjectName, JSON.stringify(project));
+            alert('工程已保存到本地存储。');
+          } catch (err2) {
+            console.error('保存工程到本地存储也失败：', err2);
+            alert('保存工程失败，请检查浏览器设置。');
+          }
+        });
+      } catch (err) {
+        console.error('保存工程过程中发生错误：', err);
+        alert('保存工程失败，请检查浏览器设置。');
+      }
+    } else {
+      // 如果没有工程名称，提示用户输入并保存
+      let name = prompt('请输入工程名称', 'my_project');
+      if (!name) return;
+      name = name.trim();
+      if (!name) return;
+      currentProjectName = name;
+      try {
+        // 更新项目列表
+        const namesStr = localStorage.getItem('project_names');
+        let names;
+        if (namesStr) {
+          try { names = JSON.parse(namesStr); } catch (err) { names = []; }
+        } else {
+          names = [];
+        }
+        if (!Array.isArray(names)) names = [];
+        if (!names.includes(currentProjectName)) {
+          names.push(currentProjectName);
+          localStorage.setItem('project_names', JSON.stringify(names));
+        }
+        // 存储项目
+        localStorage.setItem('project_' + currentProjectName, JSON.stringify(project));
+        alert('工程已保存到本地存储。');
+      } catch (err) {
+        console.error('保存工程失败：', err);
+        alert('保存工程失败，请检查浏览器设置。');
+      }
+    }
   }
 
   /**
@@ -2108,6 +2600,13 @@
         project.chapters = data.chapters || [];
         project.startChapterId = data.startChapterId || (project.chapters[0] ? project.chapters[0].id : null);
         project.characterLibrary = data.characterLibrary || [];
+        // 导入菜单设置和分辨率，如果存在
+        project.menu = data.menu || project.menu;
+        if (data.resolution && typeof data.resolution.width === 'number' && typeof data.resolution.height === 'number') {
+          project.resolution = { width: data.resolution.width, height: data.resolution.height };
+        } else if (!project.resolution) {
+          project.resolution = { width: 1280, height: 720 };
+        }
         currentChapterId = null;
         currentNodeId = null;
         // 渲染章节列表并选中起始章节
@@ -2154,6 +2653,35 @@
   if (saveProjectBtn) {
     saveProjectBtn.addEventListener('click', saveProject);
   }
+
+  // 查看工程目录事件绑定：弹出当前工程目录或尝试打开目录
+  if (openProjectDirBtn) {
+    openProjectDirBtn.addEventListener('click', () => {
+      if (!currentProjectName) {
+        alert('当前没有打开任何工程。');
+        return;
+      }
+      // 如果项目未指定目录，则提示用户
+      const dirName = project.directory || currentProjectName;
+      const basePath = 'projects/' + dirName;
+      // 提示路径，并尝试在新窗口打开目录（某些浏览器可能无法加载目录）
+      const message = '当前工程目录：' + basePath + '\n该路径位于工具的 projects 文件夹下。';
+      alert(message);
+      try {
+        window.open(basePath, '_blank');
+      } catch (err) {
+        // ignore open errors
+      }
+    });
+  }
+
+  // 返回项目管理事件绑定
+  if (backToMenuEl) {
+    backToMenuEl.addEventListener('click', () => {
+      // 直接跳转到项目管理页面。请在返回前使用“保存工程”按钮保存您的修改。
+      window.location.href = 'menu.html';
+    });
+  }
   if (importProjectBtn) {
     importProjectBtn.addEventListener('click', () => {
       if (importProjectFile) {
@@ -2165,9 +2693,57 @@
     importProjectFile.addEventListener('change', importProjectFromFile);
   }
 
-  // Initialize with an empty node for demonstration
-  // 初始化：如果没有任何章节，则添加一个默认章节
-  if (project.chapters.length === 0) {
-    addChapter();
+  // 自动保存：每 30 秒自动保存一次当前工程，并在页面关闭前保存。此功能不会弹出提示。
+  try {
+    setInterval(autoSaveProject, 30000);
+    window.addEventListener('beforeunload', autoSaveProject);
+  } catch (err) {
+    console.warn('自动保存设置失败', err);
+  }
+
+  // 初始化：如果从本地加载项目，则渲染章节列表并选中起始章节；
+  // 否则，如没有任何章节则自动添加一个空章节。
+  if (loadedFromStorage) {
+    renderChapterList();
+    if (project.startChapterId) {
+      selectChapter(project.startChapterId);
+    } else if (project.chapters.length > 0) {
+      selectChapter(project.chapters[0].id);
+    } else {
+      // 未加载到任何章节，则添加一个默认章节供编辑
+      addChapter();
+    }
+  } else {
+    if (project.chapters.length === 0) {
+      addChapter();
+    }
+  }
+
+  // 尝试从 IndexedDB 读取当前项目并覆盖本地数据（如果尚未加载或数据为空）。
+  if (currentProjectName) {
+    loadProjectFromDB(currentProjectName).then((data) => {
+      if (data) {
+        // 将数据库中的数据合并到现有项目
+        project.chapters = Array.isArray(data.chapters) ? data.chapters : [];
+        project.startChapterId = data.startChapterId || (project.chapters[0] ? project.chapters[0].id : project.startChapterId);
+        project.characterLibrary = Array.isArray(data.characterLibrary) ? data.characterLibrary : project.characterLibrary;
+        project.menu = data.menu || project.menu;
+        if (data.resolution && typeof data.resolution.width === 'number' && typeof data.resolution.height === 'number') {
+          project.resolution = { width: data.resolution.width, height: data.resolution.height };
+        }
+        if (data.directory) project.directory = data.directory;
+        if (data.folders) project.folders = Object.assign({}, project.folders, data.folders);
+        loadedFromStorage = true;
+        // 更新界面：渲染章节列表并选中起始章节
+        renderChapterList();
+        if (project.startChapterId) {
+          selectChapter(project.startChapterId);
+        } else if (project.chapters.length > 0) {
+          selectChapter(project.chapters[0].id);
+        }
+      }
+    }).catch((err) => {
+      console.error('从 IndexedDB 加载项目失败：', err);
+    });
   }
 })();

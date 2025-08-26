@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>视觉小说编辑器</title>
+  <!-- 复用主样式文件，保证整体风格统一 -->
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* 简单的项目管理界面样式 */
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      margin: 0;
+      background: #f5f5f5;
+      font-family: sans-serif;
+    }
+    header {
+      background: #3f51b5;
+      color: #fff;
+      padding: 1rem;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+    main {
+      flex: 1;
+      padding: 1rem;
+    }
+    /* 菜单容器：包裹新建按钮和项目列表，居中 */
+    /*
+     * 项目管理页布局调整
+     *
+     * .menu-container 使用 flex 布局，使“新建项目”按钮和项目列表垂直排布居中。
+     * 新建按钮为横向短条，居中显示；列表项占据内容宽度。
+     */
+    .menu-container {
+      margin: 2rem auto;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .menu-container .primary-action {
+      padding: 0.5rem 1.5rem;
+      font-size: 1rem;
+      background: #3f51b5;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-bottom: 1rem;
+      display: inline-block;
+      width: auto;
+    }
+    .menu-container .primary-action:hover {
+      background: #5c6bc0;
+    }
+    #projectList {
+      list-style: none;
+      padding: 0;
+    }
+    ul.project-list {
+      list-style: none;
+      padding: 0;
+    }
+    ul.project-list li {
+      background: #fff;
+      margin-bottom: 0.5rem;
+      padding: 0.75rem 1rem;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      transition: background 0.2s;
+    }
+    ul.project-list li:hover {
+      background: #eaeaea;
+    }
+    .delete-btn {
+      background: #e53935;
+      color: #fff;
+      border: none;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .delete-btn:hover {
+      background: #ef5350;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>视觉小说编辑器</h1>
+  </header>
+  <main>
+    <div class="menu-container">
+      <button id="newProjectBtn" class="primary-action">新建项目</button>
+      <h2>已有项目</h2>
+      <ul id="projectList" class="project-list"></ul>
+    </div>
+  </main>
+  <script src="menu.js"></script>
+</body>
+</html>

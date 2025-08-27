@@ -42,6 +42,25 @@
             BGM
             <input type="file" id="bgmFile" accept="audio/*" />
           </label>
+          <!-- 过场动画设置：用于控制节点是否为过场动画以及相关参数 -->
+          <div id="cutsceneRow" class="cutscene-row">
+            <label>
+              <input type="checkbox" id="cutsceneCheckbox" />
+              过场动画
+            </label>
+            <!-- 过场动画附加设置：默认隐藏，通过脚本控制显示 -->
+            <div id="cutsceneSettings" class="cutscene-settings" style="display: none;">
+              <label>
+                过场时长(秒)
+                <input type="number" id="cutsceneDurationInput" min="1" value="5" />
+              </label>
+              <label>
+                背景循环
+                <input type="checkbox" id="backgroundLoopCheckbox" />
+              </label>
+            </div>
+          </div>
+          <!-- 删除重复的过场动画控件（已在上方定义） -->
           <div id="dialogueList">
             <h3>对话</h3>
             <!-- Dialogue inputs will be inserted here -->
@@ -161,6 +180,7 @@
       </div>
       <div class="modal-actions">
         <button id="saveLibraryBtn" type="button">保存并关闭</button>
+        <button id="closeLibraryBtn" type="button">关闭</button>
       </div>
     </div>
   </div>

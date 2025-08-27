@@ -197,6 +197,15 @@
   const addLibraryCharBtn = document.getElementById('addLibraryCharBtn');
   const saveLibraryBtn = document.getElementById('saveLibraryBtn');
 
+  // 新增：角色库关闭按钮
+  const closeLibraryBtn = document.getElementById('closeLibraryBtn');
+
+  // 新增：过场动画相关输入控件
+  const cutsceneCheckbox = document.getElementById('cutsceneCheckbox');
+  const cutsceneDurationInput = document.getElementById('cutsceneDurationInput');
+  const backgroundLoopCheckbox = document.getElementById('backgroundLoopCheckbox');
+  const cutsceneSettingsEl = document.getElementById('cutsceneSettings');
+
   const editorTitleEl = document.getElementById('editorTitle');
   const editorContentEl = document.getElementById('editorContent');
   const nodeTitleInput = document.getElementById('nodeTitle');
@@ -307,6 +316,9 @@
 
   // 全局预览 BGM 音频
   let previewBgmAudio = null;
+
+  // 过场动画计时器，用于在过场结束后自动跳转
+  let cutsceneTimer = null;
 
   // 监听背景图片和 BGM 上传
   if (backgroundFileInput) {
@@ -1108,6 +1120,26 @@
     editorContentEl.classList.remove('hidden');
     chapterEditorEl.classList.add('hidden');
     nodeTitleInput.value = node.title || '';
+    // 填充过场动画设置
+    if (cutsceneCheckbox) {
+      cutsceneCheckbox.checked = !!node.isCutscene;
+    }
+    if (cutsceneDurationInput) {
+      // 如果保存的持续时长大于 0，则显示该值，否则留空
+      cutsceneDurationInput.value = (typeof node.cutsceneDuration === 'number' && node.cutsceneDuration > 0) ? node.cutsceneDuration : '';
+    }
+    if (backgroundLoopCheckbox) {
+      // 默认启用循环，若明确指定 false 则不循环
+      backgroundLoopCheckbox.checked = (node.backgroundLoop !== false);
+    }
+    // 根据是否勾选过场动画显示或隐藏过场设置区域
+    if (cutsceneSettingsEl) {
+      if (cutsceneCheckbox && cutsceneCheckbox.checked) {
+        cutsceneSettingsEl.style.display = '';
+      } else {
+        cutsceneSettingsEl.style.display = 'none';
+      }
+    }
     // 渲染对话与选项列表
     renderDialogueList();
     renderOptionsList();
@@ -1127,6 +1159,10 @@
       bgm: '',
       dialogues: [],
       options: [],
+      // 新增：是否为过场动画、过场持续时长、背景循环选项
+      isCutscene: false,
+      cutsceneDuration: 0,
+      backgroundLoop: true,
       // 节点在章节容器中的相对位置
       x: 50 + chapter.nodes.length * 150,
       y: 50,
@@ -1171,6 +1207,17 @@
     // 保存标题
     node.dialogues = collectDialogues();
     node.options = collectOptions();
+    // 保存过场动画设置
+    if (cutsceneCheckbox) {
+      node.isCutscene = cutsceneCheckbox.checked;
+    }
+    if (cutsceneDurationInput) {
+      const dur = parseFloat(cutsceneDurationInput.value);
+      node.cutsceneDuration = !isNaN(dur) && dur > 0 ? dur : 0;
+    }
+    if (backgroundLoopCheckbox) {
+      node.backgroundLoop = backgroundLoopCheckbox.checked;
+    }
     updateNodeList();
     alert('节点已保存。');
   }
@@ -1350,6 +1397,16 @@
       textInput.value = dlg.text;
       textInput.onchange = () => { dlg.text = textInput.value; };
       bodyEl.appendChild(textInput);
+      // 监听 Enter 键作为复制快捷键：按回车键直接复制当前对话行
+      textInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          // 构造当前对话的副本并插入到下一行
+          const newDlg = JSON.parse(JSON.stringify(dlg));
+          node.dialogues.splice(index + 1, 0, newDlg);
+          renderDialogueList();
+        }
+      });
       // 语音上传
       const audioInput = document.createElement('input');
       audioInput.type = 'file';
@@ -1635,6 +1692,12 @@
       // 视频背景
       if (previewVideo) {
         previewVideo.src = node.background;
+        // 根据节点的背景循环设置调整 video 元素循环属性（默认循环）
+        if (typeof node.backgroundLoop === 'boolean') {
+          previewVideo.loop = node.backgroundLoop;
+        } else {
+          previewVideo.loop = true;
+        }
         previewVideo.classList.remove('hidden');
         try { previewVideo.currentTime = 0; previewVideo.play(); } catch (err) {}
       }
@@ -1664,6 +1727,62 @@
       previewBgmAudio = new Audio(node.bgm);
       previewBgmAudio.loop = true;
       try { previewBgmAudio.play(); } catch (err) {}
+    }
+
+    // 如果该节点是过场动画，则在播放背景后自动跳转，无需展示对话和选项
+    if (node.isCutscene) {
+      // 隐藏对话内容和角色立绘
+      previewContent.innerHTML = '';
+      previewContent.style.display = 'none';
+      const previewCharsEl = document.getElementById('previewCharacters');
+      if (previewCharsEl) previewCharsEl.innerHTML = '';
+      // 设置背景循环属性（再次确保）
+      if (node.background && typeof node.background === 'string' && node.background.startsWith('data:video') && previewVideo) {
+        if (typeof node.backgroundLoop === 'boolean') {
+          previewVideo.loop = node.backgroundLoop;
+        }
+      }
+      // 确定下一个节点：取第一个选项的 next 字段（如果存在）
+      let nextNodeId = null;
+      if (node.options && node.options.length > 0) {
+        nextNodeId = node.options[0].next;
+      }
+      // 清除之前的计时器
+      if (cutsceneTimer) {
+        clearTimeout(cutsceneTimer);
+        cutsceneTimer = null;
+      }
+      const proceed = () => {
+        // 恢复显示对话内容区域
+        previewContent.style.display = '';
+        if (nextNodeId) {
+          showPreview(nextNodeId);
+        } else {
+          hidePreview();
+        }
+      };
+      if (node.background && typeof node.background === 'string' && node.background.startsWith('data:video') && previewVideo) {
+        // 如果设置了自定义持续时长
+        if (node.cutsceneDuration && node.cutsceneDuration > 0) {
+          cutsceneTimer = setTimeout(() => {
+            cutsceneTimer = null;
+            proceed();
+          }, node.cutsceneDuration * 1000);
+        } else {
+          // 使用视频播放结束事件
+          previewVideo.onended = () => {
+            proceed();
+          };
+        }
+      } else {
+        // 图片背景或无视频：使用自定义持续时长或默认 3 秒
+        const duration = (node.cutsceneDuration && node.cutsceneDuration > 0) ? node.cutsceneDuration : 3;
+        cutsceneTimer = setTimeout(() => {
+          cutsceneTimer = null;
+          proceed();
+        }, duration * 1000);
+      }
+      return;
     }
 
     // 动态角色显示：最多两人同时在屏幕上。新角色出现时顶掉最久未说话的角色。
@@ -1855,6 +1974,15 @@
     if (previewScaleCleanup) {
       try { previewScaleCleanup(); } catch (err) {}
       previewScaleCleanup = null;
+    }
+
+    // 清除过场动画定时器并移除视频结束事件
+    if (cutsceneTimer) {
+      clearTimeout(cutsceneTimer);
+      cutsceneTimer = null;
+    }
+    if (previewVideo) {
+      previewVideo.onended = null;
     }
   }
 
@@ -2233,6 +2361,12 @@
         if (videoEl) {
           videoEl.src = node.background;
           videoEl.style.display = '';
+          // 根据节点的背景循环设置调整视频循环属性（默认循环）
+          if (typeof node.backgroundLoop === 'boolean') {
+            videoEl.loop = node.backgroundLoop;
+          } else {
+            videoEl.loop = true;
+          }
           try { videoEl.currentTime = 0; videoEl.play(); } catch (err) {}
         }
         backgroundEl.style.backgroundImage = 'none';
@@ -2254,6 +2388,47 @@
         bgmAudio = new Audio(node.bgm);
         bgmAudio.loop = true;
         bgmAudio.play();
+      }
+
+      // 过场动画处理：如果节点标记为过场动画，则在播放背景后自动跳转，隐藏对话和角色显示
+      if (node.isCutscene) {
+        // 清空对话内容并隐藏显示区域
+        contentEl.innerHTML = '';
+        contentEl.style.display = 'none';
+        // 清空角色显示
+        charsEl.innerHTML = '';
+        // 决定下一个节点：取第一个选项的 next 字段（若存在）
+        let nextNodeId = null;
+        if (node.options && node.options.length > 0) {
+          nextNodeId = node.options[0].next;
+        }
+        const proceed = () => {
+          // 恢复对话显示区域
+          contentEl.style.display = '';
+          if (nextNodeId) {
+            showNode(nextNodeId);
+          } else {
+            // 无后续节点，结束分支
+            contentEl.innerHTML = '该分支结束。';
+          }
+        };
+        if (node.background && node.background.startsWith('data:video') && videoEl) {
+          if (node.cutsceneDuration && node.cutsceneDuration > 0) {
+            setTimeout(() => {
+              proceed();
+            }, node.cutsceneDuration * 1000);
+          } else {
+            videoEl.onended = () => {
+              proceed();
+            };
+          }
+        } else {
+          const dur = (node.cutsceneDuration && node.cutsceneDuration > 0) ? node.cutsceneDuration : 3;
+          setTimeout(() => {
+            proceed();
+          }, dur * 1000);
+        }
+        return;
       }
       // 动态角色显示逻辑，支持指定左右站位、镜像和大小
       const charSlots = { left: null, right: null };
@@ -2522,6 +2697,23 @@
       hidePreview();
     }
   });
+
+  // 新增：角色库关闭按钮绑定
+  if (closeLibraryBtn) {
+    closeLibraryBtn.addEventListener('click', () => {
+      closeCharacterLibrary();
+    });
+  }
+
+  // 新增：过场动画切换时显示/隐藏额外设置
+  if (cutsceneCheckbox && cutsceneSettingsEl) {
+    const updateCutsceneDisplay = () => {
+      cutsceneSettingsEl.style.display = cutsceneCheckbox.checked ? '' : 'none';
+    };
+    cutsceneCheckbox.addEventListener('change', updateCutsceneDisplay);
+    // 初始状态
+    updateCutsceneDisplay();
+  }
 
   // 游戏设置按钮事件绑定
   if (settingsBtn) {

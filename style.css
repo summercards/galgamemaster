@@ -312,6 +312,21 @@ main {
   width: 120px;
 }
 
+/* 过场动画设置样式 */
+.cutscene-row {
+  margin-top: 1rem;
+}
+
+.cutscene-settings {
+  margin-left: 1rem;
+  margin-top: 0.5rem;
+}
+
+.cutscene-settings label {
+  display: inline-block;
+  margin-right: 1rem;
+}
+
 .hidden {
   display: none;
 }
@@ -813,6 +828,16 @@ main {
 
 #previewContent .choice-buttons button:hover {
   background-color: #f57c00;
+}
+
+/* 过场动画设置样式 */
+.cutscene-row {
+  margin-top: 0.5rem;
+}
+
+.cutscene-settings {
+  margin-left: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 /* =============== 新增样式 =============== */

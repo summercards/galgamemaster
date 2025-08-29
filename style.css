@@ -331,6 +331,13 @@ main {
   display: none;
 }
 
+/* 文件输入状态标签，用于显示已上传文件名或提示 */
+.file-label {
+  margin-left: 0.5rem;
+  color: #555;
+  font-size: 0.85rem;
+}
+
 /* Preview overlay */
 #previewOverlay {
   position: fixed;
@@ -427,13 +434,11 @@ main {
 /* 新增：角色立绘容器 */
 #previewCharacters {
   position: absolute;
-  /* 调整角色容器的底部位置，使角色整体更靠下，呈现膝盖以上画面 */
-  bottom: 12%;
+  /* 过场动画和普通场景中的角色容器底部位置，确保立绘中心在画面下 1/3 左右 */
+  bottom: 20%;
   left: 0;
   width: 100%;
-  display: flex;
-  justify-content: space-between;
-  padding: 0 5%;
+  height: 0;
   pointer-events: none;
 }
 
@@ -443,9 +448,10 @@ main {
   transition: opacity 0.3s;
 }
 
+/* 取消半透明效果：inactive 状态不再调整透明度或灰度 */
 #previewCharacters img.inactive {
-  opacity: 0.4;
-  filter: grayscale(50%);
+  opacity: 1;
+  filter: none;
 }
 
 /* 章节容器样式 */
@@ -857,6 +863,22 @@ main {
   flex: 0 0 48px;
   background: #f3f3f3;
 }
+
+/* 当没有角色头像（旁白）时显示的文字块 */
+.dialogue-narrator-label {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  border: 1px solid #ddd;
+  background: #f3f3f3;
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #666;
+  font-size: 12px;
+  text-align: center;
+}
 /* 对话条目右侧区域 */
 .dialogue-body {
   flex: 1 1 auto;
@@ -988,4 +1010,29 @@ main {
   flex: 0 0 150px !important;
   width: 150px !important;
   max-width: 150px !important;
+}
+
+/*
+ * 文件上传输入框样式调整：
+ * 由于默认 file input 会显示“未选择任何文件”，与项目 UI 不一致，
+ * 我们将其文本颜色设为透明，只显示文件选择按钮，真实文件名由旁边的 span 显示。
+ * 同时，使用 ::file-selector-button 自定义按钮样式，使其看起来与其他按钮一致。
+ */
+input[type="file"] {
+  color: transparent;
+}
+
+/* 样式统一上传按钮的外观 */
+input[type="file"]::file-selector-button {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  background-color: #fff;
+  color: #3f51b5;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+input[type="file"]::file-selector-button:hover {
+  background-color: #ececec;
 }

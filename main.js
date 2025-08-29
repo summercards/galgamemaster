@@ -213,6 +213,10 @@
   const backgroundFileInput = document.getElementById('backgroundFile');
   const bgmFileInput = document.getElementById('bgmFile');
 
+  // 显示已上传文件名的标签
+  const backgroundFileLabel = document.getElementById('backgroundFileLabel');
+  const bgmFileLabel = document.getElementById('bgmFileLabel');
+
   // 旧的节点角色元素已废弃
   // const characterListEl = document.getElementById('characterList');
   // const addCharacterBtn = document.getElementById('addCharacterBtn');
@@ -311,6 +315,10 @@
   let currentChapterId = null;
   let currentNodeId = null;
 
+  // 标记在保存节点时是否需要抑制弹窗提示。自动切换节点时会设为 true，
+  // 以便在后台保存当前节点不弹出“节点已保存”的提示。
+  let suppressNodeSaveAlert = false;
+
   // 当前选中的角色库索引，用于在左侧列表和右侧详情中同步显示
   let selectedLibraryIndex = null;
 
@@ -331,9 +339,15 @@
           const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
           if (node) {
             node.background = ev.target.result;
+            // 保存文件名以供显示
+            node.backgroundName = file.name;
+            if (backgroundFileLabel) backgroundFileLabel.textContent = file.name;
           }
         };
         reader.readAsDataURL(file);
+      } else {
+        // 清除标签
+        if (backgroundFileLabel) backgroundFileLabel.textContent = '';
       }
     });
   }
@@ -347,9 +361,13 @@
           const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
           if (node) {
             node.bgm = ev.target.result;
+            node.bgmName = file.name;
+            if (bgmFileLabel) bgmFileLabel.textContent = file.name;
           }
         };
         reader.readAsDataURL(file);
+      } else {
+        if (bgmFileLabel) bgmFileLabel.textContent = '';
       }
     });
   }
@@ -539,6 +557,11 @@
     const avatarInput = document.createElement('input');
     avatarInput.type = 'file';
     avatarInput.accept = 'image/*';
+    // 上传头像提示文本
+    const avatarPreviewSpan = document.createElement('span');
+    avatarPreviewSpan.style.marginLeft = '0.5rem';
+    // 如果已有头像数据，显示已上传
+    avatarPreviewSpan.textContent = char.avatar ? '已上传' : '';
     avatarInput.onchange = (e) => {
       const file = e.target.files[0];
       if (file) {
@@ -548,11 +571,17 @@
           avatarPreview.src = char.avatar;
           // 更新列表显示
           renderCharacterList();
+          // 更新上传提示
+          avatarPreviewSpan.textContent = '已上传';
         };
         reader.readAsDataURL(file);
+      } else {
+        // 取消选择时清空提示
+        avatarPreviewSpan.textContent = '';
       }
     };
     avatarLabel.appendChild(avatarInput);
+    avatarLabel.appendChild(avatarPreviewSpan);
     characterDetailsPanel.appendChild(avatarLabel);
     // 立绘状态列表
     const spritesContainer = document.createElement('div');
@@ -1095,6 +1124,13 @@
   }
 
   function selectNode(id) {
+    // 在切换至新节点之前，保存当前节点的修改（若有）。
+    // 由于这里是自动保存，为避免弹出提示框，将 suppressNodeSaveAlert 设为 true。
+    if (currentNodeId && currentNodeId !== id) {
+      suppressNodeSaveAlert = true;
+      saveCurrentNode();
+      suppressNodeSaveAlert = false;
+    }
     // 查找该节点所属章节
     let node = null;
     let nodeChapter = null;
@@ -1138,6 +1174,21 @@
         cutsceneSettingsEl.style.display = '';
       } else {
         cutsceneSettingsEl.style.display = 'none';
+      }
+    }
+    // 更新文件名标签：根据节点是否已有背景和 BGM 设置显示文本
+    if (backgroundFileLabel) {
+      if (node.background) {
+        backgroundFileLabel.textContent = node.backgroundName || '已上传资源';
+      } else {
+        backgroundFileLabel.textContent = '';
+      }
+    }
+    if (bgmFileLabel) {
+      if (node.bgm) {
+        bgmFileLabel.textContent = node.bgmName || '已上传资源';
+      } else {
+        bgmFileLabel.textContent = '';
       }
     }
     // 渲染对话与选项列表
@@ -1219,7 +1270,10 @@
       node.backgroundLoop = backgroundLoopCheckbox.checked;
     }
     updateNodeList();
-    alert('节点已保存。');
+    // 如果 suppressNodeSaveAlert 为 true，则不弹出提示
+    if (!suppressNodeSaveAlert) {
+      alert('节点已保存。');
+    }
   }
 
   // ------------------ 已废弃单节点角色处理 ------------------
@@ -1228,6 +1282,8 @@
   // ------------------ Dialogue handling ------------------
 
   function renderDialogueList() {
+    // 在重新渲染前记录当前滚动位置，以便渲染后恢复
+    const prevScrollTop = editorContentEl ? editorContentEl.scrollTop : 0;
     Array.from(dialogueListEl.querySelectorAll('.dialogue-item')).forEach(el => el.remove());
     const chapter = getCurrentChapter();
     const node = chapter ? chapter.nodes.find(n => n.id === currentNodeId) : null;
@@ -1236,10 +1292,42 @@
       // 使用 flex 布局展示对话行：左侧头像，右侧控件
       const wrapper = document.createElement('div');
       wrapper.className = 'dialogue-item';
-      // 头像
+      // 允许拖拽排序：为对话条目设置可拖拽属性
+      wrapper.draggable = true;
+      // 记录被拖拽的源索引
+      wrapper.addEventListener('dragstart', (e) => {
+        // 存储拖拽源索引到 dataset，供 drop 时使用
+        e.dataTransfer.setData('text/plain', index.toString());
+        // 设置拖拽效果
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      // 在拖拽到其他条目时允许放置
+      wrapper.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+      });
+      // 处理放下事件：根据拖拽源与目标索引调整对话数组顺序
+      wrapper.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const srcIdxStr = e.dataTransfer.getData('text/plain');
+        const srcIdx = parseInt(srcIdxStr, 10);
+        const tgtElements = Array.from(dialogueListEl.querySelectorAll('.dialogue-item'));
+        const tgtIdx = tgtElements.indexOf(wrapper);
+        if (!isNaN(srcIdx) && tgtIdx >= 0 && srcIdx !== tgtIdx) {
+          const moved = node.dialogues.splice(srcIdx, 1)[0];
+          node.dialogues.splice(tgtIdx, 0, moved);
+          renderDialogueList();
+        }
+      });
+      // 头像容器：图像和旁白标签
       const avatarEl = document.createElement('img');
       avatarEl.className = 'dialogue-avatar';
+      // 当为旁白时显示的文字标签
+      const narratorLabel = document.createElement('span');
+      narratorLabel.className = 'dialogue-narrator-label';
+      narratorLabel.textContent = '旁白';
       wrapper.appendChild(avatarEl);
+      wrapper.appendChild(narratorLabel);
       // 右侧容器
       const bodyEl = document.createElement('div');
       bodyEl.className = 'dialogue-body';
@@ -1286,19 +1374,6 @@
       }
       updateSpriteOptions();
       bodyEl.appendChild(spriteSelect);
-      // 站位选择
-      const posSelect = document.createElement('select');
-      const posLeftOpt = document.createElement('option');
-      posLeftOpt.value = 'left';
-      posLeftOpt.textContent = '左侧';
-      const posRightOpt = document.createElement('option');
-      posRightOpt.value = 'right';
-      posRightOpt.textContent = '右侧';
-      posSelect.appendChild(posLeftOpt);
-      posSelect.appendChild(posRightOpt);
-      posSelect.value = dlg.position || 'left';
-      posSelect.onchange = () => { dlg.position = posSelect.value; };
-      bodyEl.appendChild(posSelect);
       // 镜像选择
       const mirrorSelect = document.createElement('select');
       const mirrorOff = document.createElement('option');
@@ -1312,19 +1387,7 @@
       mirrorSelect.value = dlg.mirror ? 'true' : 'false';
       mirrorSelect.onchange = () => { dlg.mirror = mirrorSelect.value === 'true'; };
       bodyEl.appendChild(mirrorSelect);
-      // 大小选择
-      const sizeSelect = document.createElement('select');
-      const sizeFull = document.createElement('option');
-      sizeFull.value = 'full';
-      sizeFull.textContent = '全身(100%)';
-      const sizeHalf = document.createElement('option');
-      sizeHalf.value = 'half';
-      sizeHalf.textContent = '半身(50%)';
-      sizeSelect.appendChild(sizeFull);
-      sizeSelect.appendChild(sizeHalf);
-      sizeSelect.value = dlg.size || 'full';
-      sizeSelect.onchange = () => { dlg.size = sizeSelect.value; };
-      bodyEl.appendChild(sizeSelect);
+      // （删除大小选择，下拉框）默认立绘大小为全身
       // 水平位移滑条
       const offsetRow = document.createElement('div');
       offsetRow.className = 'offset-row';
@@ -1426,18 +1489,26 @@
       removeBtn.textContent = '删除';
       removeBtn.type = 'button';
       removeBtn.onclick = () => {
-        node.dialogues.splice(index, 1);
-        renderDialogueList();
+        // 重新计算当前索引，防止引用过时
+        const curIdx = node.dialogues.indexOf(dlg);
+        if (curIdx >= 0) {
+          node.dialogues.splice(curIdx, 1);
+          renderDialogueList();
+        }
       };
       // 复制按钮：复制当前对话行并插入到下一行
       const copyBtn = document.createElement('button');
       copyBtn.className = 'copy-btn';
       copyBtn.textContent = '复制';
       copyBtn.type = 'button';
+      // 点击复制按钮：复制当前对话行并插入到下一行
       copyBtn.onclick = () => {
-        const newDlg = JSON.parse(JSON.stringify(dlg));
-        node.dialogues.splice(index + 1, 0, newDlg);
-        renderDialogueList();
+        const curIdx = node.dialogues.indexOf(dlg);
+        if (curIdx >= 0) {
+          const newDlg = JSON.parse(JSON.stringify(dlg));
+          node.dialogues.splice(curIdx + 1, 0, newDlg);
+          renderDialogueList();
+        }
       };
       // 向上插入按钮：在当前对话行上方插入一个新的空白对话行
       const insertAboveBtn = document.createElement('button');
@@ -1445,20 +1516,23 @@
       insertAboveBtn.textContent = '向上插入';
       insertAboveBtn.type = 'button';
       insertAboveBtn.onclick = () => {
-        const newDialogue = {
-          character: '',
-          sprite: '',
-          text: '',
-          audio: '',
-          position: 'left',
-          mirror: false,
-          size: 'full',
-          offsetX: 0,
-          scale: 100,
-          offsetY: 0
-        };
-        node.dialogues.splice(index, 0, newDialogue);
-        renderDialogueList();
+        const curIdx = node.dialogues.indexOf(dlg);
+        if (curIdx >= 0) {
+          const newDialogue = {
+            character: '',
+            sprite: '',
+            text: '',
+            audio: '',
+            position: 'left',
+            mirror: false,
+            size: 'full',
+            offsetX: 0,
+            scale: 100,
+            offsetY: 0
+          };
+          node.dialogues.splice(curIdx, 0, newDialogue);
+          renderDialogueList();
+        }
       };
       // 按钮顺序调整：先复制、再向上插入、最后删除
       bodyEl.appendChild(copyBtn);
@@ -1468,10 +1542,15 @@
       function updateAvatar() {
         const selectedName = charSelect.value;
         const charObj = project.characterLibrary.find(c => c.name === selectedName);
-        if (charObj && charObj.avatar) {
+        if (selectedName && charObj && charObj.avatar) {
           avatarEl.src = charObj.avatar;
+          avatarEl.style.display = '';
+          narratorLabel.style.display = 'none';
         } else {
+          // 如果没有选择角色，则隐藏图像，显示旁白文字
           avatarEl.src = '';
+          avatarEl.style.display = 'none';
+          narratorLabel.style.display = '';
         }
       }
       updateAvatar();
@@ -1486,6 +1565,11 @@
       // 最终插入对话列表
       dialogueListEl.insertBefore(wrapper, addDialogueBtn);
     });
+
+    // 渲染结束后恢复之前的滚动位置，避免因添加或复制对话导致页面滚动到顶部
+    if (editorContentEl) {
+      editorContentEl.scrollTop = prevScrollTop;
+    }
   }
 
   function addDialogue() {
@@ -1839,6 +1923,9 @@
       ['left', 'right'].forEach(pos => {
         const chName = charSlots[pos];
         const img = document.createElement('img');
+        // 默认样式：绝对定位用于自定义左右位置
+        img.style.position = 'absolute';
+        // 当存在角色时渲染立绘
         if (chName) {
           // 获取角色对象
           const charObj = project.characterLibrary.find(c => c.name === chName);
@@ -1849,27 +1936,37 @@
             if (sprObj && sprObj.data) spriteData = sprObj.data;
           }
           if (spriteData) img.src = spriteData;
-          // 应用镜像和大小设置
-          const props = currentProps[chName] || {};
-          // 计算变换：镜像、缩放、水平位移、垂直位移
-          const transforms = [];
-          if (props.mirror) transforms.push('scaleX(-1)');
-          const baseScale = props.size === 'half' ? 1.7 : 1.3;
-          const scale = (typeof props.scale === 'number' ? props.scale : 100) / 100;
-          const totalScale = baseScale * scale;
-          transforms.push('scale(' + totalScale + ')');
-          const offsetXVal = typeof props.offsetX === 'number' ? props.offsetX : 0;
-          if (offsetXVal) transforms.push('translateX(' + offsetXVal + 'vmax)');
-          const baseY = props.size === 'half' ? 25 : 15;
-          const offsetYVal = typeof props.offsetY === 'number' ? props.offsetY : 0;
-          transforms.push('translateY(' + (baseY + offsetYVal) + '%)');
-          img.style.transform = transforms.join(' ');
-          img.style.transformOrigin = 'bottom center';
-          if (activeChar && activeChar === chName) {
-            img.classList.remove('inactive');
-          } else {
-            img.classList.add('inactive');
-          }
+      // 应用镜像、大小以及自定义偏移设置
+      const props = currentProps[chName] || {};
+      const transforms = [];
+      // 镜像
+      if (props.mirror) transforms.push('scaleX(-1)');
+      // 基础缩放因子：半身与全身的基础比例
+      const baseScale = props.size === 'half' ? 1.7 : 1.3;
+      const scale = (typeof props.scale === 'number' ? props.scale : 100) / 100;
+      const totalScale = baseScale * scale;
+      transforms.push('scale(' + totalScale + ')');
+      // 如果用户设置了水平偏移，则使用 vmax 单位；否则不作默认水平偏移，
+      // 因为我们将水平定位由 left 属性控制在屏幕的 1/3 或 2/3 处。
+      const offsetXVal = typeof props.offsetX === 'number' ? props.offsetX : 0;
+      if (offsetXVal) {
+        transforms.push('translateX(' + offsetXVal + 'vmax)');
+      }
+      // 垂直偏移使用 vh 单位，基于角色容器高度调整。用户 offsetY 控制。
+      const offsetYVal = typeof props.offsetY === 'number' ? props.offsetY : 0;
+      if (offsetYVal) {
+        transforms.push('translateY(' + offsetYVal + 'vh)');
+      }
+      // 默认将角色中心对齐容器中心
+      transforms.unshift('translate(-50%, -50%)');
+      img.style.transform = transforms.join(' ');
+      img.style.transformOrigin = 'center center';
+      // 将角色放置在画面中心：水平和垂直居中。
+      // 使用 top/left 50% 并配合 translate(-50%, -50%) 使角色中心位于容器中心。
+      img.style.left = '50%';
+      img.style.top = '50%';
+      // 所有角色全不透明
+      img.classList.remove('inactive');
         } else {
           img.src = '';
         }
